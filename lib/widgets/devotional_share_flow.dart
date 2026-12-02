@@ -2,6 +2,7 @@
 
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:devocional_nuevo/models/devocional_model.dart';
+import 'package:devocional_nuevo/models/share_card_content.dart';
 import 'package:devocional_nuevo/services/i_share_image_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/utils/devotional_share_card_mapper.dart';
@@ -44,8 +45,10 @@ class DevotionalShareFlow {
           imageUrl: imageUrl,
           textDirection: Directionality.of(context),
           accentColor: colors.primary,
+          store: ShareStore.forPlatform(Theme.of(context).platform),
         ),
         caption: imageCaption,
+        fallbackText: text,
       ),
     );
   }

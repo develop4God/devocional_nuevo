@@ -2,6 +2,7 @@
 
 import 'package:devocional_nuevo/models/share_card_content.dart';
 import 'package:devocional_nuevo/utils/share_card_layout.dart';
+import 'package:devocional_nuevo/widgets/store_mark.dart';
 import 'package:flutter/material.dart';
 
 /// Self-contained fixed-size card (ShareCardLayout.cardWidth x cardHeight)
@@ -24,6 +25,7 @@ class ShareImageCard extends StatelessWidget {
   });
 
   static const double _logoSize = 52;
+  static final Color _footerRightColor = Colors.white.withValues(alpha: 0.7);
 
   /// Accent darkened so white text reads on the fallback gradient.
   Color get _accentDark => _darkened(content.accentColor, 0.24);
@@ -116,13 +118,30 @@ class ShareImageCard extends StatelessWidget {
   }
 
   Widget _buildHeader() {
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        content.headerLabel,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+    final subLabel = content.headerSubLabel;
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        children: [
+          Text(
+            content.headerLabel,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+          ),
+          if (subLabel != null && subLabel.isNotEmpty)
+            Text(
+              subLabel,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 22,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -168,12 +187,17 @@ class ShareImageCard extends StatelessWidget {
             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
           ),
         ),
+        if (content.footerRightStore != null) ...[
+          StoreMark(
+            store: content.footerRightStore!,
+            size: 22,
+            color: _footerRightColor,
+          ),
+          const SizedBox(width: 8),
+        ],
         Text(
           content.footerRight,
-          style: TextStyle(
-            fontSize: 22,
-            color: Colors.white.withValues(alpha: 0.7),
-          ),
+          style: TextStyle(fontSize: 22, color: _footerRightColor),
         ),
       ],
     );

@@ -32,6 +32,7 @@ class FakeRenderer implements IShareImageRenderer {
 
 void main() {
   const caption = 'Caption text';
+  const fallbackText = 'Full text with the verse';
   late Directory tempDir;
   late FakeRenderer renderer;
   late List<ShareParams> shared;
@@ -55,7 +56,12 @@ void main() {
     );
     return tester.runAsync<Object?>(() async {
       try {
-        await service.shareCard(captured, content, caption: caption);
+        await service.shareCard(
+          captured,
+          content,
+          caption: caption,
+          fallbackText: fallbackText,
+        );
         return null;
       } catch (e) {
         return e;
@@ -128,7 +134,7 @@ void main() {
 
     expect(shared, hasLength(1));
     expect(shared.single.files, isNull);
-    expect(shared.single.text, caption);
+    expect(shared.single.text, fallbackText);
     expect(tempDir.listSync(), isEmpty);
   });
 
@@ -138,7 +144,7 @@ void main() {
 
     expect(shared, hasLength(1));
     expect(shared.single.files, isNull);
-    expect(shared.single.text, caption);
+    expect(shared.single.text, fallbackText);
   });
 
   testWidgets('share failure propagates', (tester) async {
@@ -232,12 +238,17 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(
-      () => service.shareCard(captured, content, caption: caption),
+      () => service.shareCard(
+        captured,
+        content,
+        caption: caption,
+        fallbackText: fallbackText,
+      ),
     );
 
     expect(renderer.calls, 0);
     expect(shared.single.files, isNull);
-    expect(shared.single.text, caption);
+    expect(shared.single.text, fallbackText);
   });
 
   testWidgets('slow image resolution times out and still shares the image', (

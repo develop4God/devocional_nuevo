@@ -7,23 +7,22 @@ import 'package:flutter/painting.dart' show Color, TextDirection;
 
 /// Maps a [Devocional] to the content-agnostic [ShareCardContent].
 class DevotionalShareCardMapper {
-  /// Store brand name; intentionally not localized (the app ships on Google
-  /// Play only).
-  static const String _playStoreLabel = 'Google Play';
-
   static ShareCardContent map(
     Devocional devocional, {
     required String dateLabel,
     String? imageUrl,
     TextDirection textDirection = TextDirection.ltr,
     Color accentColor = ShareCardContent.defaultAccentColor,
+    ShareStore store = ShareStore.googlePlay,
   }) {
     return ShareCardContent(
-      headerLabel: '${'devotionals.devotional_of_the_day'.tr()} · $dateLabel',
+      headerLabel: 'devotionals.devotional_of_the_day'.tr(),
+      headerSubLabel: dateLabel,
       primaryText: devocional.versiculo,
       imageUrl: imageUrl ?? devocional.imageUrl,
       footerLeft: 'app.title'.tr(),
-      footerRight: _playStoreLabel,
+      footerRight: store.displayName,
+      footerRightStore: store,
       textDirection: textDirection,
       accentColor: accentColor,
     );

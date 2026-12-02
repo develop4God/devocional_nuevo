@@ -79,6 +79,7 @@ class ShareImageService implements IShareImageService {
     BuildContext context,
     ShareCardContent content, {
     required String caption,
+    required String fallbackText,
   }) async {
     File? file;
     try {
@@ -112,7 +113,7 @@ class ShareImageService implements IShareImageService {
     // removed by the next share instead.
     await _shareFunction(
       file == null
-          ? ShareParams(text: caption)
+          ? ShareParams(text: fallbackText)
           : ShareParams(
               text: caption,
               files: [XFile(file.path, mimeType: 'image/png')],

@@ -17,6 +17,7 @@ class FakeShareService implements IShareImageService {
   final List<String> texts = [];
   final List<ShareCardContent> cards = [];
   final List<String> captions = [];
+  final List<String> fallbackTexts = [];
 
   @override
   Future<void> shareText(String text) async => texts.add(text);
@@ -26,9 +27,11 @@ class FakeShareService implements IShareImageService {
     BuildContext context,
     ShareCardContent content, {
     required String caption,
+    required String fallbackText,
   }) async {
     cards.add(content);
     captions.add(caption);
+    fallbackTexts.add(fallbackText);
   }
 }
 
@@ -111,6 +114,12 @@ void main() {
       ),
     );
     expect(fake.captions.single, isNot(contains('John 3:16')));
+    // When the card cannot be made, the user still gets the verse.
+    expect(
+      fake.fallbackTexts.single,
+      DevotionalShareHelper.generarTextoParaCompartir(devocional),
+    );
+    expect(fake.fallbackTexts.single, contains('John 3:16'));
     expect(fake.texts, isEmpty);
   });
 
@@ -137,9 +146,27 @@ void main() {
     await tester.tap(find.text('🖼️'));
     await tester.pumpAndSettle();
 
-    final header = fake.cards.single.headerLabel;
-    expect(header, contains('December'));
-    expect(header, isNot(contains('January')));
+    final date = fake.cards.single.headerSubLabel;
+    expect(date, contains('December'));
+    expect(date, isNot(contains('January')));
+  });
+
+  testWidgets('card advertises Google Play on Android', (tester) async {
+    await openFlow(tester, theme: ThemeData(platform: TargetPlatform.android));
+    await tester.tap(find.text('🖼️'));
+    await tester.pumpAndSettle();
+
+    expect(fake.cards.single.footerRightStore, ShareStore.googlePlay);
+    expect(fake.cards.single.footerRight, 'Google Play');
+  });
+
+  testWidgets('card advertises the App Store on iOS', (tester) async {
+    await openFlow(tester, theme: ThemeData(platform: TargetPlatform.iOS));
+    await tester.tap(find.text('🖼️'));
+    await tester.pumpAndSettle();
+
+    expect(fake.cards.single.footerRightStore, ShareStore.appStore);
+    expect(fake.cards.single.footerRight, 'App Store');
   });
 
   testWidgets('dismissing the sheet shares nothing', (tester) async {

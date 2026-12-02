@@ -4,6 +4,7 @@ library;
 import 'package:devocional_nuevo/models/share_card_content.dart';
 import 'package:devocional_nuevo/utils/share_card_layout.dart';
 import 'package:devocional_nuevo/widgets/share_image_card.dart';
+import 'package:devocional_nuevo/widgets/store_mark.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -211,5 +212,61 @@ void main() {
     await pumpCard(tester, content('v'));
 
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('header title is centered with the date on a second line', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      const ShareCardContent(
+        headerLabel: 'Devotional of the day',
+        headerSubLabel: 'December 2, 2026',
+        primaryText: 'John 3:16',
+        footerLeft: 'Left',
+        footerRight: 'Right',
+      ),
+    );
+
+    final title = tester.getRect(find.text('Devotional of the day'));
+    final date = tester.getRect(find.text('December 2, 2026'));
+    expect(date.top, greaterThanOrEqualTo(title.bottom));
+    expect(title.center.dx, closeTo(ShareCardLayout.cardWidth / 2, 1));
+    expect(date.center.dx, closeTo(ShareCardLayout.cardWidth / 2, 1));
+  });
+
+  testWidgets('without a sub label only the centered title shows', (
+    tester,
+  ) async {
+    await pumpCard(tester, content('John 3:16'));
+
+    final title = tester.getRect(find.text('Header'));
+    expect(title.center.dx, closeTo(ShareCardLayout.cardWidth / 2, 1));
+  });
+
+  testWidgets('shows the store mark just before the store name', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      const ShareCardContent(
+        headerLabel: 'Header',
+        primaryText: 'John 3:16',
+        footerLeft: 'Left',
+        footerRight: 'Google Play',
+        footerRightStore: ShareStore.googlePlay,
+      ),
+    );
+
+    final mark = tester.getRect(find.byType(StoreMark));
+    final name = tester.getRect(find.text('Google Play'));
+    expect(mark.right, lessThanOrEqualTo(name.left));
+    expect((mark.center.dy - name.center.dy).abs(), lessThan(4));
+  });
+
+  testWidgets('no store mark when the content names no store', (tester) async {
+    await pumpCard(tester, content('John 3:16'));
+
+    expect(find.byType(StoreMark), findsNothing);
   });
 }

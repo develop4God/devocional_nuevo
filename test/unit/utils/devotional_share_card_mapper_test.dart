@@ -2,6 +2,7 @@
 library;
 
 import 'package:devocional_nuevo/models/devocional_model.dart';
+import 'package:devocional_nuevo/models/share_card_content.dart';
 import 'package:devocional_nuevo/utils/devotional_share_card_mapper.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,10 +32,12 @@ void main() {
       imageUrl: 'https://x/y.jpg',
     );
     expect(c.primaryText, 'John 3:16');
-    expect(c.headerLabel, contains('Jan 1'));
+    expect(c.headerLabel, isNot(contains('Jan 1')));
+    expect(c.headerSubLabel, 'Jan 1');
     expect(c.imageUrl, 'https://x/y.jpg');
     expect(c.footerLeft, isNotEmpty);
     expect(c.footerRight, isNotEmpty);
+    expect(c.footerRightStore, ShareStore.googlePlay);
   });
 
   test('null imageUrl stays null', () {
@@ -83,5 +86,21 @@ void main() {
       dateLabel: 'd',
     );
     expect(c.primaryText, isEmpty);
+  });
+
+  test('footer names the given store and carries its mark', () {
+    final c = DevotionalShareCardMapper.map(
+      build(),
+      dateLabel: 'Jan 1',
+      store: ShareStore.appStore,
+    );
+    expect(c.footerRight, 'App Store');
+    expect(c.footerRightStore, ShareStore.appStore);
+  });
+
+  test('defaults to Google Play when no store is given', () {
+    final c = DevotionalShareCardMapper.map(build(), dateLabel: 'Jan 1');
+    expect(c.footerRight, 'Google Play');
+    expect(c.footerRightStore, ShareStore.googlePlay);
   });
 }
