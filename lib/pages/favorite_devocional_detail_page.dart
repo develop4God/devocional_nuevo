@@ -9,16 +9,15 @@ import 'package:devocional_nuevo/pages/app_navigation_shell.dart';
 import 'package:devocional_nuevo/providers/devocional_provider.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/supporter_pet_service.dart';
-import 'package:devocional_nuevo/utils/devotional_share_helper.dart';
 import 'package:devocional_nuevo/utils/localized_date_formatter.dart';
 import 'package:devocional_nuevo/widgets/app_bottom_nav_bar.dart';
+import 'package:devocional_nuevo/widgets/devotional_share_flow.dart';
 import 'package:devocional_nuevo/widgets/app_snack_bar.dart';
 import 'package:devocional_nuevo/widgets/devocionales/app_bar_constants.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocionales_content_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// Read-only view of a single favorited devotional, reached from
 /// [FavoritesPage]. Unlike [DevocionalesPage], this has no next/previous
@@ -55,12 +54,7 @@ class _FavoriteDevocionalDetailPageState
     );
   }
 
-  Future<void> _share() async {
-    final text = DevotionalShareHelper.generarTextoParaCompartir(
-      widget.devocional,
-    );
-    await SharePlus.instance.share(ShareParams(text: text));
-  }
+  void _share() => DevotionalShareFlow.show(context, widget.devocional);
 
   @override
   Widget build(BuildContext context) {
