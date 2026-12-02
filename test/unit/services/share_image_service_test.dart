@@ -60,6 +60,21 @@ void main() {
     });
   }
 
+  ShareImageService buildService({Duration? staleAfter}) => ShareImageService(
+        renderer: renderer,
+        tempDirectoryProvider: () async => tempDir,
+        shareFunction: (params) async {
+          shared.add(params);
+          filesExistedAtShare.addAll(
+            (params.files ?? []).map((f) => File(f.path).existsSync()),
+          );
+          if (shareError != null) throw shareError!;
+          return const ShareResult('', ShareResultStatus.success);
+        },
+        imageResolver: (url, context) async => null,
+        staleAfter: staleAfter,
+      );
+
   setUp(() {
     registerTestServices();
     tempDir = Directory.systemTemp.createTempSync('share_service_test');
@@ -73,26 +88,16 @@ void main() {
       footerLeft: 'Genesis 1:1',
       footerRight: 'Google Play',
     );
-    service = ShareImageService(
-      renderer: renderer,
-      tempDirectoryProvider: () async => tempDir,
-      shareFunction: (params) async {
-        shared.add(params);
-        filesExistedAtShare.addAll(
-          (params.files ?? []).map((f) => File(f.path).existsSync()),
-        );
-        if (shareError != null) throw shareError!;
-        return const ShareResult('', ShareResultStatus.success);
-      },
-      imageResolver: (url, context) async => null,
-    );
+    service = buildService();
   });
 
   tearDown(() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  testWidgets('shares PNG file with caption and deletes temp file', (
+  testWidgets(
+      'shares the PNG with the caption text and keeps the file for the target app',
+      (
     tester,
   ) async {
     await pumpAndShare(tester);
@@ -103,7 +108,8 @@ void main() {
     expect(params.files!.single.mimeType, 'image/png');
     expect(params.text, caption);
     expect(filesExistedAtShare, [true]);
-    expect(tempDir.listSync(), isEmpty);
+    // The chooser may resolve before the target app reads the file.
+    expect(tempDir.listSync(), hasLength(1));
   });
 
   testWidgets('falls back to text when renderer returns null', (tester) async {
@@ -125,15 +131,56 @@ void main() {
     expect(shared.single.text, caption);
   });
 
-  testWidgets('share failure propagates and temp file is still deleted', (
-    tester,
-  ) async {
+  testWidgets('share failure propagates', (tester) async {
     shareError = StateError('share failed');
     final thrown = await pumpAndShare(tester);
     expect(thrown, isA<StateError>());
 
     expect(filesExistedAtShare, [true]);
-    expect(tempDir.listSync(), isEmpty);
+  });
+
+  testWidgets('a card still within the grace period survives the next share', (
+    tester,
+  ) async {
+    // Default grace period: the first target app may still be reading it.
+    await pumpAndShare(tester);
+    final firstPath = shared.single.files!.single.path;
+
+    await pumpAndShare(tester);
+
+    expect(File(firstPath).existsSync(), isTrue);
+    expect(File(shared.last.files!.single.path).existsSync(), isTrue);
+  });
+
+  testWidgets('next share removes an expired card and keeps the new one', (
+    tester,
+  ) async {
+    service = buildService(staleAfter: Duration.zero);
+    await pumpAndShare(tester);
+    final firstPath = shared.single.files!.single.path;
+    final unrelated = File('${tempDir.path}/other.png')..writeAsBytesSync([1]);
+
+    await pumpAndShare(tester);
+    final secondPath = shared.last.files!.single.path;
+
+    expect(File(firstPath).existsSync(), isFalse);
+    expect(File(secondPath).existsSync(), isTrue);
+    expect(unrelated.existsSync(), isTrue);
+  });
+
+  testWidgets('a stale file that cannot be deleted does not block sharing', (
+    tester,
+  ) async {
+    // A non-empty directory matching the pattern makes delete() fail.
+    final stale = Directory('${tempDir.path}/share_card_stale.png')
+      ..createSync();
+    File('${stale.path}/child').writeAsStringSync('x');
+    service = buildService(staleAfter: Duration.zero);
+
+    final thrown = await pumpAndShare(tester);
+
+    expect(thrown, isNull);
+    expect(shared.single.files, hasLength(1));
   });
 
   testWidgets('shareText shares the caption only, without files', (
@@ -283,45 +330,5 @@ void main() {
 
     expect(renderer.calls, 1);
     expect(shared.single.files, hasLength(1));
-  });
-
-  testWidgets('a failing temp-file delete does not mask the share outcome', (
-    tester,
-  ) async {
-    service = ShareImageService(
-      renderer: renderer,
-      tempDirectoryProvider: () async => tempDir,
-      shareFunction: (params) async {
-        // Replace the file with a directory so delete() fails.
-        final path = params.files!.single.path;
-        File(path).deleteSync();
-        Directory(path).createSync();
-        File('$path/child').writeAsStringSync('x');
-        return const ShareResult('', ShareResultStatus.success);
-      },
-      imageResolver: (url, context) async => null,
-    );
-    final thrown = await pumpAndShare(tester);
-
-    expect(thrown, isNull);
-  });
-
-  testWidgets('delete failure does not replace a share error', (tester) async {
-    shareError = StateError('share failed');
-    service = ShareImageService(
-      renderer: renderer,
-      tempDirectoryProvider: () async => tempDir,
-      shareFunction: (params) async {
-        final path = params.files!.single.path;
-        File(path).deleteSync();
-        Directory(path).createSync();
-        File('$path/child').writeAsStringSync('x');
-        throw shareError!;
-      },
-      imageResolver: (url, context) async => null,
-    );
-    final thrown = await pumpAndShare(tester);
-
-    expect(thrown, isA<StateError>());
   });
 }

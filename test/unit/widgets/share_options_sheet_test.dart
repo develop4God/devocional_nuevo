@@ -2,6 +2,7 @@
 library;
 
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
+import 'package:devocional_nuevo/widgets/app_gradient_bottom_sheet.dart';
 import 'package:devocional_nuevo/widgets/share_options_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,7 @@ void main() {
             body: TextButton(
               onPressed: () => ShareOptionsSheet.show(
                 context,
+                title: 'Share thing',
                 onShareText: onText,
                 onShareImage: onImage,
               ),
@@ -36,11 +38,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows a text option and an image option', (tester) async {
+  testWidgets('shows a text option and an image option as emojis',
+      (tester) async {
     await openSheet(tester, onText: () async {}, onImage: () async {});
 
-    expect(find.byIcon(Icons.text_fields_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+    expect(find.text('📝'), findsOneWidget);
+    expect(find.text('🖼️'), findsOneWidget);
+  });
+
+  testWidgets('uses the same gradient sheet and title as the add-entry sheet', (
+    tester,
+  ) async {
+    await openSheet(tester, onText: () async {}, onImage: () async {});
+
+    expect(find.byType(AppGradientBottomSheet), findsOneWidget);
+    expect(find.text('Share thing'), findsOneWidget);
+    expect(find.byType(Icon), findsNothing);
   });
 
   testWidgets('tapping text closes the sheet and runs only the text action', (
@@ -50,11 +63,11 @@ void main() {
     await openSheet(tester,
         onText: () async => text++, onImage: () async => image++);
 
-    await tester.tap(find.byIcon(Icons.text_fields_rounded));
+    await tester.tap(find.text('📝'));
     await tester.pumpAndSettle();
 
     expect((text, image), (1, 0));
-    expect(find.byIcon(Icons.image_outlined), findsNothing);
+    expect(find.text('🖼️'), findsNothing);
   });
 
   testWidgets('tapping image closes the sheet and runs only the image action',
@@ -63,11 +76,11 @@ void main() {
     await openSheet(tester,
         onText: () async => text++, onImage: () async => image++);
 
-    await tester.tap(find.byIcon(Icons.image_outlined));
+    await tester.tap(find.text('🖼️'));
     await tester.pumpAndSettle();
 
     expect((text, image), (0, 1));
-    expect(find.byIcon(Icons.text_fields_rounded), findsNothing);
+    expect(find.text('📝'), findsNothing);
   });
 
   testWidgets('dismissing the sheet runs no action', (tester) async {
@@ -90,7 +103,7 @@ void main() {
       onImage: () async {},
     );
 
-    await tester.tap(find.byIcon(Icons.text_fields_rounded));
+    await tester.tap(find.text('📝'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

@@ -4,18 +4,21 @@ import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:devocional_nuevo/widgets/app_snack_bar.dart';
+import 'package:devocional_nuevo/widgets/choice_sheet.dart';
 
-/// Minimal bottom sheet offering two share choices: plain text or image card.
+/// Bottom sheet (shared [ChoiceSheet] style) offering two share choices: plain text or image card.
 ///
-/// Content-agnostic: callers supply the actions, so any feature (devotionals,
+/// Content-agnostic: callers supply the title and actions, so any feature (devotionals,
 /// Bible verses, studies) can reuse it.
 class ShareOptionsSheet extends StatelessWidget {
   final BuildContext _host;
+  final String title;
   final Future<void> Function() onShareText;
   final Future<void> Function() onShareImage;
 
   const ShareOptionsSheet._({
     required BuildContext host,
+    required this.title,
     required this.onShareText,
     required this.onShareImage,
   }) : _host = host;
@@ -25,14 +28,17 @@ class ShareOptionsSheet extends StatelessWidget {
   /// calling page.
   static Future<void> show(
     BuildContext context, {
+    required String title,
     required Future<void> Function() onShareText,
     required Future<void> Function() onShareImage,
   }) {
     return showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (_) => ShareOptionsSheet._(
         host: context,
+        title: title,
         onShareText: onShareText,
         onShareImage: onShareImage,
       ),
@@ -61,69 +67,20 @@ class ShareOptionsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Row(
-          children: [
-            _ShareOption(
-              icon: Icons.text_fields_rounded,
-              label: 'tooltips.share_as_text'.tr(),
-              onTap: () => _choose(context, onShareText),
-            ),
-            const SizedBox(width: 16),
-            _ShareOption(
-              icon: Icons.image_outlined,
-              label: 'tooltips.share_as_image'.tr(),
-              onTap: () => _choose(context, onShareImage),
-            ),
-          ],
+    return ChoiceSheet(
+      title: title,
+      items: [
+        ChoiceSheetItem(
+          icon: const Text('📝', style: TextStyle(fontSize: 40)),
+          label: 'tooltips.share_as_text'.tr(),
+          onTap: () => _choose(context, onShareText),
         ),
-      ),
+        ChoiceSheetItem(
+          icon: const Text('🖼️', style: TextStyle(fontSize: 40)),
+          label: 'tooltips.share_as_image'.tr(),
+          onTap: () => _choose(context, onShareImage),
+        ),
+      ],
     );
-  }
-}
-
-class _ShareOption extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ShareOption({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Expanded(
-        child: Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 32, color: colorScheme.primary),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-            ],
-          ),
-        ),
-      ),
-    ));
   }
 }

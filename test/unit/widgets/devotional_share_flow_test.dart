@@ -53,9 +53,14 @@ void main() {
     ServiceLocator().registerSingleton<IShareImageService>(fake);
   });
 
-  Future<void> openFlow(WidgetTester tester, {String? imageUrl}) async {
+  Future<void> openFlow(
+    WidgetTester tester, {
+    String? imageUrl,
+    ThemeData? theme,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -78,7 +83,7 @@ void main() {
     tester,
   ) async {
     await openFlow(tester);
-    await tester.tap(find.byIcon(Icons.text_fields_rounded));
+    await tester.tap(find.text('📝'));
     await tester.pumpAndSettle();
 
     expect(fake.texts,
@@ -86,11 +91,12 @@ void main() {
     expect(fake.cards, isEmpty);
   });
 
-  testWidgets('image option shares a mapped card with the full caption', (
+  testWidgets('image option shares a mapped card with the full text as caption',
+      (
     tester,
   ) async {
     await openFlow(tester, imageUrl: 'https://x/hero.jpg');
-    await tester.tap(find.byIcon(Icons.image_outlined));
+    await tester.tap(find.text('🖼️'));
     await tester.pumpAndSettle();
 
     expect(fake.cards.single.primaryText, 'John 3:16');
@@ -98,6 +104,22 @@ void main() {
     expect(fake.captions.single,
         DevotionalShareHelper.generarTextoParaCompartir(devocional));
     expect(fake.texts, isEmpty);
+  });
+
+  testWidgets('image card takes its accent from the app theme', (
+    tester,
+  ) async {
+    final theme = ThemeData(
+      colorScheme: const ColorScheme.light(
+        primary: Color(0xFF00838F),
+        secondary: Color(0xFF18FFFF),
+      ),
+    );
+    await openFlow(tester, theme: theme);
+    await tester.tap(find.text('🖼️'));
+    await tester.pumpAndSettle();
+
+    expect(fake.cards.single.accentColor, const Color(0xFF00838F));
   });
 
   testWidgets('dismissing the sheet shares nothing', (tester) async {

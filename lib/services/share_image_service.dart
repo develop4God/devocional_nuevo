@@ -23,6 +23,12 @@ class ShareImageService implements IShareImageService {
   final ShareFunction _shareFunction;
   final ShareImageResolver _imageResolver;
   final Duration _imageResolveTimeout;
+  final Duration _staleAfter;
+  static const _cardPrefix = 'share_card_';
+
+  /// Grace period before a card counts as stale: the target app of an earlier
+  /// share may still be reading it when the user shares again.
+  static const _defaultStaleAfter = Duration(minutes: 10);
   int _counter = 0;
 
   ShareImageService({
@@ -31,12 +37,14 @@ class ShareImageService implements IShareImageService {
     ShareFunction? shareFunction,
     ShareImageResolver? imageResolver,
     Duration imageResolveTimeout = const Duration(seconds: 5),
+    Duration? staleAfter,
   })  : _renderer = renderer,
         _tempDirectoryProvider = tempDirectoryProvider ?? getTemporaryDirectory,
         _shareFunction =
             shareFunction ?? ((params) => SharePlus.instance.share(params)),
         _imageResolver = imageResolver ?? _resolveCachedImage,
-        _imageResolveTimeout = imageResolveTimeout;
+        _imageResolveTimeout = imageResolveTimeout,
+        _staleAfter = staleAfter ?? _defaultStaleAfter;
 
   /// Loads [url] through the default cache (works offline when cached) and
   /// decodes it into a [MemoryImage], so the off-screen capture does not
@@ -82,29 +90,29 @@ class ShareImageService implements IShareImageService {
           : null;
       if (bytes != null) {
         final dir = await _tempDirectoryProvider();
+        await _deleteStaleCards(dir);
         final name =
-            'share_card_${DateTime.now().microsecondsSinceEpoch}_${_counter++}.png';
+            '$_cardPrefix${DateTime.now().microsecondsSinceEpoch}_${_counter++}.png';
         file = await File(p.join(dir.path, name)).writeAsBytes(bytes);
       } else {
-        debugPrint('[ShareImageService] no image rendered, text only');
+        debugPrint('[ShareImageService] no image rendered, text fallback');
       }
     } catch (e, st) {
       debugPrint('[ShareImageService] image render failed: $e\n$st');
       file = null;
     }
 
-    try {
-      await _shareFunction(
-        file == null
-            ? ShareParams(text: caption)
-            : ShareParams(
-                files: [XFile(file.path, mimeType: 'image/png')],
-                text: caption,
-              ),
-      );
-    } finally {
-      await _deleteQuietly(file);
-    }
+    // The card is not deleted here: the share future can resolve once the
+    // chooser opens, before the target app has read the file. Stale cards are
+    // removed by the next share instead.
+    await _shareFunction(
+      file == null
+          ? ShareParams(text: caption)
+          : ShareParams(
+              text: caption,
+              files: [XFile(file.path, mimeType: 'image/png')],
+            ),
+    );
   }
 
   /// Image problems (error or timeout) only cost the photo, never the card.
@@ -124,13 +132,23 @@ class ShareImageService implements IShareImageService {
     }
   }
 
-  /// Best-effort cleanup: a failed delete must never mask the share outcome.
-  Future<void> _deleteQuietly(File? file) async {
-    if (file == null) return;
+  /// Best-effort cleanup of cards older than the grace period; a failed delete must
+  /// never block the new share.
+  Future<void> _deleteStaleCards(Directory dir) async {
     try {
-      if (file.existsSync()) await file.delete();
+      final cutoff = DateTime.now().subtract(_staleAfter);
+      await for (final entity in dir.list()) {
+        final name = p.basename(entity.path);
+        if (!name.startsWith(_cardPrefix) || !name.endsWith('.png')) continue;
+        try {
+          if ((await entity.stat()).modified.isAfter(cutoff)) continue;
+          await entity.delete(recursive: true);
+        } catch (e) {
+          debugPrint('[ShareImageService] stale card cleanup failed: $e');
+        }
+      }
     } catch (e) {
-      debugPrint('[ShareImageService] temp file cleanup failed: $e');
+      debugPrint('[ShareImageService] stale card listing failed: $e');
     }
   }
 }

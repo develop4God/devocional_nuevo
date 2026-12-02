@@ -1,5 +1,6 @@
 // lib/widgets/devotional_share_flow.dart
 
+import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:devocional_nuevo/models/devocional_model.dart';
 import 'package:devocional_nuevo/services/i_share_image_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
@@ -7,6 +8,7 @@ import 'package:devocional_nuevo/utils/devotional_share_card_mapper.dart';
 import 'package:devocional_nuevo/utils/devotional_share_helper.dart';
 import 'package:devocional_nuevo/utils/localized_date_formatter.dart';
 import 'package:devocional_nuevo/widgets/share_options_sheet.dart';
+import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 
 /// Single entry point for sharing a [Devocional] as text or as an image card.
@@ -20,10 +22,12 @@ class DevotionalShareFlow {
     String? imageUrl,
   }) {
     final shareService = getService<IShareImageService>();
-    final caption = DevotionalShareHelper.generarTextoParaCompartir(devocional);
+    final text = DevotionalShareHelper.generarTextoParaCompartir(devocional);
+    final colors = Theme.of(context).colorScheme;
     return ShareOptionsSheet.show(
       context,
-      onShareText: () => shareService.shareText(caption),
+      title: 'devotionals.share_devotional'.tr(),
+      onShareText: () => shareService.shareText(text),
       onShareImage: () => shareService.shareCard(
         context,
         DevotionalShareCardMapper.map(
@@ -34,8 +38,9 @@ class DevotionalShareFlow {
           ),
           imageUrl: imageUrl,
           textDirection: Directionality.of(context),
+          accentColor: colors.primary,
         ),
-        caption: caption,
+        caption: text,
       ),
     );
   }

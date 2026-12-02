@@ -13,11 +13,12 @@ class ShareImageRenderer implements IShareImageRenderer {
 
   @override
   Future<Uint8List?> render(Widget card, BuildContext context) {
-    // The card is already 1080 logical px wide, so pixelRatio stays 1.
+    // The card has a fixed logical size; pixelRatio scales it up to the
+    // output width.
     return _controller.captureFromWidget(
       card,
       context: context,
-      pixelRatio: 1,
+      pixelRatio: ShareCardLayout.pixelRatio,
       delay: const Duration(milliseconds: 100),
       targetSize: const Size(
         ShareCardLayout.cardWidth,

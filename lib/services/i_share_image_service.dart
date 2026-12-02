@@ -8,9 +8,9 @@ abstract class IShareImageService {
   /// Shares [text] only, with no image.
   Future<void> shareText(String text);
 
-  /// Renders [content] to an image and shares it with [caption]. Falls back to
-  /// a text-only share when rendering fails. Errors from the share itself
-  /// propagate to the caller.
+  /// Renders [content] to one image and shares it together with [caption]
+  /// as its text. Shares [caption] alone as text when rendering fails. Errors
+  /// from the share itself propagate to the caller.
   Future<void> shareCard(
     BuildContext context,
     ShareCardContent content, {
