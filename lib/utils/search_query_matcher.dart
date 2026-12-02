@@ -1,3 +1,5 @@
+import 'package:diacritic/diacritic.dart';
+
 /// Splits a search query into lowercase, non-empty words.
 ///
 /// Shared by the match highlighter and the list filter so word splitting is
@@ -11,12 +13,13 @@ List<String> splitSearchWords(String query) {
 }
 
 /// Returns true when [text] contains every word of [query] (AND,
-/// case-insensitive). An empty or whitespace-only query matches everything.
+/// case- and accent-insensitive: "sanacion" matches "Sanación"). An empty or
+/// whitespace-only query matches everything.
 bool matchesSearchQuery(String text, String query) {
   final words = splitSearchWords(query);
   if (words.isEmpty) return true;
-  final lowerText = text.toLowerCase();
-  return words.every(lowerText.contains);
+  final foldedText = removeDiacritics(text).toLowerCase();
+  return words.every((word) => foldedText.contains(removeDiacritics(word)));
 }
 
 /// Filters [items] keeping those whose [textOf] value matches [query].

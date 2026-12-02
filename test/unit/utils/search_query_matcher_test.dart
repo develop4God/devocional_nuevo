@@ -18,6 +18,34 @@ void main() {
       expect(matchesSearchQuery('Thank You Lord', 'thank YOU'), isTrue);
     });
 
+    test('matches without typing accents (query without, text with)', () {
+      expect(matchesSearchQuery('Gracias por la sanación', 'sanacion'), isTrue);
+      expect(matchesSearchQuery('Louange et café', 'cafe'), isTrue);
+      expect(
+          matchesSearchQuery('Oração pela família', 'oracao familia'), isTrue);
+    });
+
+    test('matches when the query has accents and the text does not', () {
+      expect(matchesSearchQuery('sanacion de mi madre', 'sanación'), isTrue);
+    });
+
+    test('folds uppercase accented letters and ñ / ç', () {
+      expect(matchesSearchQuery('SANACIÓN', 'sanacion'), isTrue);
+      expect(matchesSearchQuery('El niño', 'nino'), isTrue);
+      expect(matchesSearchQuery('Ação de graças', 'acao'), isTrue);
+    });
+
+    test('accent folding does not create false matches', () {
+      expect(matchesSearchQuery('Gracias por la sanación', 'salud'), isFalse);
+      expect(matchesSearchQuery('el niño', 'nina'), isFalse);
+    });
+
+    test('non-Latin scripts still match themselves', () {
+      expect(matchesSearchQuery('प्रभु का धन्यवाद', 'धन्यवाद'), isTrue);
+      expect(matchesSearchQuery('神に感謝します', '感謝'), isTrue);
+      expect(matchesSearchQuery('प्रभु का धन्यवाद', 'प्रार्थना'), isFalse);
+    });
+
     test('requires all words (AND), in any order', () {
       expect(
         matchesSearchQuery('healing for my mother', 'mother healing'),
