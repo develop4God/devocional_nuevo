@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "検索",
+    "search_hint": "祈り、感謝、証しを検索...",
+    "no_search_results": "一致する結果がありません",
     "invitation_title": "祈りへの招き",
     "invitation_message": "今祈りませんか？",
     "invitation_content": "「あなたが祈るときは、自分の部屋に入り、戸を閉めて、隠れたところにおられるあなたの父に祈りなさい。隠れたところで見ておられるあなたの父は、あなたに報いてくださいます。」- マタイ6:6 (新改訳)",

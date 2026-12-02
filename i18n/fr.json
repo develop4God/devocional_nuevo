@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "Rechercher",
+    "search_hint": "Rechercher prières, actions de grâce et témoignages...",
+    "no_search_results": "Aucun résultat trouvé",
     "invitation_title": "Invitation à la Prière",
     "invitation_message": "Souhaitez-vous prier maintenant ?",
     "invitation_content": "\"Mais quand tu pries, entre dans ta chambre, ferme ta porte, et prie ton Père qui est là dans le lieu secret ; et ton Père, qui voit dans le secret, te le rendra.\" - Matthieu 6:6 (LSG)",
