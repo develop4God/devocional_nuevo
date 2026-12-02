@@ -57,6 +57,7 @@ void main() {
     WidgetTester tester, {
     String? imageUrl,
     ThemeData? theme,
+    DateTime? today,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -68,6 +69,7 @@ void main() {
                 context,
                 devocional,
                 imageUrl: imageUrl,
+                today: today,
               ),
               child: const Text('open'),
             ),
@@ -101,8 +103,14 @@ void main() {
 
     expect(fake.cards.single.primaryText, 'John 3:16');
     expect(fake.cards.single.imageUrl, 'https://x/hero.jpg');
-    expect(fake.captions.single,
-        DevotionalShareHelper.generarTextoParaCompartir(devocional));
+    expect(
+      fake.captions.single,
+      DevotionalShareHelper.generarTextoParaCompartir(
+        devocional,
+        includeVerse: false,
+      ),
+    );
+    expect(fake.captions.single, isNot(contains('John 3:16')));
     expect(fake.texts, isEmpty);
   });
 
@@ -120,6 +128,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fake.cards.single.accentColor, const Color(0xFF00838F));
+  });
+
+  testWidgets('card header shows the user date, not the devotional date', (
+    tester,
+  ) async {
+    await openFlow(tester, today: DateTime(2026, 12, 2));
+    await tester.tap(find.text('🖼️'));
+    await tester.pumpAndSettle();
+
+    final header = fake.cards.single.headerLabel;
+    expect(header, contains('December'));
+    expect(header, isNot(contains('January')));
   });
 
   testWidgets('dismissing the sheet shares nothing', (tester) async {

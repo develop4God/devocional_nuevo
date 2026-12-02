@@ -11,21 +11,29 @@ class DevotionalShareHelper {
   /// Generate text for sharing a devotional
   ///
   /// [devocional] - The devotional to share
-  static String generarTextoParaCompartir(Devocional devocional) {
+  /// [includeVerse] - Set to false when the verse already travels in an image
+  /// card, which also carries the title; the caption then starts at the
+  /// reflection.
+  static String generarTextoParaCompartir(
+    Devocional devocional, {
+    bool includeVerse = true,
+  }) {
     final buffer = StringBuffer();
 
-    // Title with emoji
-    buffer.writeln(
-      '📖 *${_translateKey('devotionals.devotional_of_the_day', fallback: 'Devocional del día')}*',
-    );
-    buffer.writeln();
+    if (includeVerse) {
+      // Title with emoji
+      buffer.writeln(
+        '📖 *${_translateKey('devotionals.devotional_of_the_day', fallback: 'Devocional del día')}*',
+      );
+      buffer.writeln();
 
-    // Verse section with emoji
-    buffer.writeln(
-      '✝️ *${_translateKey('devotionals.verse', fallback: 'Versículo:')}*',
-    );
-    buffer.writeln(devocional.versiculo);
-    buffer.writeln();
+      // Verse section with emoji
+      buffer.writeln(
+        '✝️ *${_translateKey('devotionals.verse', fallback: 'Versículo:')}*',
+      );
+      buffer.writeln(devocional.versiculo);
+      buffer.writeln();
+    }
 
     // Reflection section with emoji
     buffer.writeln(

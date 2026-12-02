@@ -24,6 +24,8 @@ class ShareImageService implements IShareImageService {
   final ShareImageResolver _imageResolver;
   final Duration _imageResolveTimeout;
   final Duration _staleAfter;
+  final ImageProvider _logo;
+  static const _logoAsset = 'assets/icons/share_card_logo.png';
   static const _cardPrefix = 'share_card_';
 
   /// Grace period before a card counts as stale: the target app of an earlier
@@ -38,13 +40,15 @@ class ShareImageService implements IShareImageService {
     ShareImageResolver? imageResolver,
     Duration imageResolveTimeout = const Duration(seconds: 5),
     Duration? staleAfter,
+    ImageProvider logo = const AssetImage(_logoAsset),
   })  : _renderer = renderer,
         _tempDirectoryProvider = tempDirectoryProvider ?? getTemporaryDirectory,
         _shareFunction =
             shareFunction ?? ((params) => SharePlus.instance.share(params)),
         _imageResolver = imageResolver ?? _resolveCachedImage,
         _imageResolveTimeout = imageResolveTimeout,
-        _staleAfter = staleAfter ?? _defaultStaleAfter;
+        _staleAfter = staleAfter ?? _defaultStaleAfter,
+        _logo = logo;
 
   /// Loads [url] through the default cache (works offline when cached) and
   /// decodes it into a [MemoryImage], so the off-screen capture does not
@@ -82,9 +86,10 @@ class ShareImageService implements IShareImageService {
       final image = imageUrl == null || imageUrl.isEmpty
           ? null
           : await _resolveImageOrNull(imageUrl, context);
+      if (context.mounted) await _precacheLogo(context);
       final bytes = context.mounted
           ? await _renderer.render(
-              ShareImageCard(content: content, image: image),
+              ShareImageCard(content: content, image: image, logo: _logo),
               context,
             )
           : null;
@@ -113,6 +118,16 @@ class ShareImageService implements IShareImageService {
               files: [XFile(file.path, mimeType: 'image/png')],
             ),
     );
+  }
+
+  /// The logo is loaded before the capture so it is in the first frame; a
+  /// failure only costs the logo, never the card.
+  Future<void> _precacheLogo(BuildContext context) async {
+    try {
+      await precacheImage(_logo, context);
+    } catch (e) {
+      debugPrint('[ShareImageService] logo unavailable for card: $e');
+    }
   }
 
   /// Image problems (error or timeout) only cost the photo, never the card.

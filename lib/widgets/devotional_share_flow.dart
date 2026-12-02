@@ -20,9 +20,14 @@ class DevotionalShareFlow {
     BuildContext context,
     Devocional devocional, {
     String? imageUrl,
+    DateTime? today,
   }) {
     final shareService = getService<IShareImageService>();
     final text = DevotionalShareHelper.generarTextoParaCompartir(devocional);
+    final imageCaption = DevotionalShareHelper.generarTextoParaCompartir(
+      devocional,
+      includeVerse: false,
+    );
     final colors = Theme.of(context).colorScheme;
     return ShareOptionsSheet.show(
       context,
@@ -34,13 +39,13 @@ class DevotionalShareFlow {
           devocional,
           dateLabel: LocalizedDateFormatter.formatForContext(
             context,
-            dateTime: devocional.date,
+            dateTime: today ?? DateTime.now(),
           ),
           imageUrl: imageUrl,
           textDirection: Directionality.of(context),
           accentColor: colors.primary,
         ),
-        caption: text,
+        caption: imageCaption,
       ),
     );
   }

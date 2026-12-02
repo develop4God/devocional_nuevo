@@ -26,6 +26,28 @@ void main() {
     );
   }
 
+  group('DevotionalShareHelper without the verse (image caption)', () {
+    test('omits the title and the verse but keeps the rest', () {
+      final text = DevotionalShareHelper.generarTextoParaCompartir(
+        buildDevocional(),
+        includeVerse: false,
+      );
+
+      expect(text, isNot(contains('Juan 3:16')));
+      expect(text, isNot(contains('Devocional del día')));
+      expect(text, isNot(contains('Versículo')));
+      expect(text, contains('Una reflexión profunda.'));
+      expect(text, contains('Señor, guíanos hoy.'));
+    });
+
+    test('the default still includes the verse', () {
+      final text = DevotionalShareHelper.generarTextoParaCompartir(
+        buildDevocional(),
+      );
+      expect(text, contains('Juan 3:16'));
+    });
+  });
+
   group('DevotionalShareHelper.generarTextoParaCompartir', () {
     test('includes verse, reflection, and prayer content', () {
       final devocional = buildDevocional();

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:devocional_nuevo/models/share_card_content.dart';
 import 'package:devocional_nuevo/services/share_image_service.dart';
+import 'package:devocional_nuevo/widgets/share_image_card.dart';
 import 'package:devocional_nuevo/services/i_share_image_renderer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,10 +19,12 @@ class FakeRenderer implements IShareImageRenderer {
   Uint8List? result = Uint8List.fromList([1, 2, 3]);
   Object? error;
   int calls = 0;
+  Widget? lastCard;
 
   @override
   Future<Uint8List?> render(Widget card, BuildContext context) async {
     calls++;
+    lastCard = card;
     if (error != null) throw error!;
     return result;
   }
@@ -110,6 +113,13 @@ void main() {
     expect(filesExistedAtShare, [true]);
     // The chooser may resolve before the target app reads the file.
     expect(tempDir.listSync(), hasLength(1));
+  });
+
+  testWidgets('the rendered card carries the app logo', (tester) async {
+    await pumpAndShare(tester);
+
+    final card = renderer.lastCard! as ShareImageCard;
+    expect(card.logo, isNotNull);
   });
 
   testWidgets('falls back to text when renderer returns null', (tester) async {

@@ -13,7 +13,17 @@ class ShareImageCard extends StatelessWidget {
   /// Already-resolved image; null renders the gradient fallback.
   final ImageProvider? image;
 
-  const ShareImageCard({super.key, required this.content, this.image});
+  /// Already-loaded app logo shown before the footer text; none when null.
+  final ImageProvider? logo;
+
+  const ShareImageCard({
+    super.key,
+    required this.content,
+    this.image,
+    this.logo,
+  });
+
+  static const double _logoSize = 52;
 
   /// Accent darkened so white text reads on the fallback gradient.
   Color get _accentDark => _darkened(content.accentColor, 0.24);
@@ -146,6 +156,10 @@ class ShareImageCard extends StatelessWidget {
   Widget _buildFooter() {
     return Row(
       children: [
+        if (logo != null) ...[
+          Image(image: logo!, width: _logoSize, height: _logoSize),
+          const SizedBox(width: 14),
+        ],
         Expanded(
           child: Text(
             content.footerLeft,
