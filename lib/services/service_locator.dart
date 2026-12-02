@@ -49,6 +49,10 @@ import 'package:devocional_nuevo/services/onboarding_service.dart';
 import 'package:devocional_nuevo/services/push_messaging.dart';
 import 'package:devocional_nuevo/services/remote_config_service.dart';
 import 'package:devocional_nuevo/services/spiritual_stats_service.dart';
+import 'package:devocional_nuevo/services/i_share_image_renderer.dart';
+import 'package:devocional_nuevo/services/i_share_image_service.dart';
+import 'package:devocional_nuevo/services/share_image_renderer.dart';
+import 'package:devocional_nuevo/services/share_image_service.dart';
 import 'package:devocional_nuevo/services/startup_migration_service.dart';
 import 'package:devocional_nuevo/services/supporter_pet_service.dart';
 import 'package:devocional_nuevo/services/tts/i_tts_service.dart';
@@ -316,6 +320,13 @@ Future<void> setupServiceLocator() async {
     ),
   );
 
+  // Share-as-image (via interfaces — DIP)
+  locator.registerLazySingleton<IShareImageRenderer>(
+    () => ShareImageRenderer(),
+  );
+  locator.registerLazySingleton<IShareImageService>(
+    () => ShareImageService(renderer: locator.get<IShareImageRenderer>()),
+  );
   // ✅ REGISTER DEVOCIONAL REPOSITORY (via interface — DIP)
   locator.registerLazySingleton<DevocionalRepository>(
     () => DevocionalRepositoryImpl(httpClient: locator.get<http.Client>()),

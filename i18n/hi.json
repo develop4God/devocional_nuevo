@@ -357,8 +357,8 @@
   "tooltips": {
     "add_prayer": "प्रार्थना जोड़ें",
     "my_prayers": "मेरी प्रार्थनाएं",
-    "share_as_text": "पाठ के रूप में साझा करें",
-    "share_as_image": "छवि के रूप में साझा करें",
+    "share_as_text": "केवल पाठ",
+    "share_as_image": "छवि के साथ",
     "progress": "प्रगति",
     "settings": "सेटिंग्स",
     "support": "सेवकाई का समर्थन करें",
