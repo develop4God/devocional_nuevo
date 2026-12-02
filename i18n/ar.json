@@ -357,8 +357,8 @@
   "tooltips": {
     "add_prayer": "إضافة صلاة",
     "my_prayers": "صلواتي",
-    "share_as_text": "مشاركة كنص",
-    "share_as_image": "مشاركة كصورة",
+    "share_as_text": "نص فقط",
+    "share_as_image": "مع صورة",
     "progress": "التقدم",
     "settings": "الإعدادات",
     "support": "دعم الخدمة",

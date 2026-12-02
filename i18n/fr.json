@@ -357,8 +357,8 @@
   "tooltips": {
     "add_prayer": "Ajouter une prière",
     "my_prayers": "Mes Prières",
-    "share_as_text": "Partager comme texte",
-    "share_as_image": "Partager comme image",
+    "share_as_text": "Texte seul",
+    "share_as_image": "Avec image",
     "progress": "Progrès",
     "settings": "Paramètres",
     "support": "Soutenir le Ministère",

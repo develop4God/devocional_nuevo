@@ -357,8 +357,8 @@
   "tooltips": {
     "add_prayer": "添加祷告",
     "my_prayers": "我的祷告",
-    "share_as_text": "以文本形式分享",
-    "share_as_image": "以图片形式分享",
+    "share_as_text": "仅文字",
+    "share_as_image": "附图片",
     "progress": "进度",
     "settings": "设置",
     "support": "支持事工",

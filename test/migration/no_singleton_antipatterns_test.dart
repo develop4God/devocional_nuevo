@@ -1537,6 +1537,24 @@ void main() {
         isFalse,
       );
     });
+
+    test('IShareImageService and renderer are registered by interface',
+        () async {
+      final content = await File(
+        'lib/services/service_locator.dart',
+      ).readAsString();
+      expect(content.contains('registerLazySingleton<IShareImageService>'),
+          isTrue);
+      expect(content.contains('registerLazySingleton<IShareImageRenderer>'),
+          isTrue);
+
+      final service = await File(
+        'lib/services/share_image_service.dart',
+      ).readAsString();
+      expect(service.contains('static ShareImageService? _instance'), isFalse);
+      expect(
+          service.contains('static ShareImageService get instance'), isFalse);
+    });
   });
 }
 

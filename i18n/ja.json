@@ -357,8 +357,8 @@
   "tooltips": {
     "add_prayer": "祈りを追加",
     "my_prayers": "私の祈り",
-    "share_as_text": "テキストとして共有",
-    "share_as_image": "画像として共有",
+    "share_as_text": "テキストのみ",
+    "share_as_image": "画像付き",
     "progress": "進歩",
     "settings": "設定",
     "support": "ミニストリーをサポート",

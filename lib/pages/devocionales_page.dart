@@ -29,9 +29,9 @@ import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/supporter_pet_service.dart';
 import 'package:devocional_nuevo/services/tts/devocional_tts_sections.dart';
 import 'package:devocional_nuevo/services/i_update_service.dart';
-import 'package:devocional_nuevo/utils/devotional_share_helper.dart';
 import 'package:devocional_nuevo/utils/localized_date_formatter.dart';
 import 'package:devocional_nuevo/widgets/add_entry_choice_modal.dart';
+import 'package:devocional_nuevo/widgets/devotional_share_flow.dart';
 import 'package:devocional_nuevo/widgets/add_prayer_modal.dart';
 import 'package:devocional_nuevo/widgets/add_testimony_modal.dart';
 import 'package:devocional_nuevo/widgets/add_thanksgiving_modal.dart';
@@ -53,8 +53,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lottie/lottie.dart'; // Re-agregado para animación post-splash
 import 'package:provider/provider.dart';
-import 'package:screenshot/screenshot.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../controllers/audio_controller.dart';
 import '../controllers/tts_audio_controller.dart';
@@ -96,7 +94,6 @@ class DevocionalesPage extends StatefulWidget {
 
 class _DevocionalesPageState extends State<DevocionalesPage>
     with WidgetsBindingObserver, RouteAware {
-  final ScreenshotController screenshotController = ScreenshotController();
   final ScrollController _scrollController = ScrollController();
   final DevocionalesTracking _tracking = DevocionalesTracking();
   final FlutterTts _flutterTts = FlutterTts();
@@ -699,14 +696,6 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     SalvationPrayerDialog.show(context);
   }
 
-  Future<void> _shareAsText(Devocional devocional) async {
-    final devotionalText = DevotionalShareHelper.generarTextoParaCompartir(
-      devocional,
-    );
-
-    await SharePlus.instance.share(ShareParams(text: devotionalText));
-  }
-
   void _showAddPrayerOrThanksgivingChoice() {
     // Log FAB tap event
     getService<IAnalyticsService>().logFabTapped(source: 'devocionales_page');
@@ -1124,8 +1113,11 @@ class _DevocionalesPageState extends State<DevocionalesPage>
                                         );
                                         _showFavoritesFeedback(wasAdded);
                                       },
-                                      onShare: () =>
-                                          _shareAsText(currentDevocional),
+                                      onShare: () => DevotionalShareFlow.show(
+                                        context,
+                                        currentDevocional,
+                                        imageUrl: heroImageUrl,
+                                      ),
                                       onStreakTap: () {
                                         AppNavigationShell.selectTab(
                                           AppTab.progress,
@@ -1205,42 +1197,39 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     required bool isFavorite,
     required DevocionalProvider devocionalProvider,
   }) {
-    return Screenshot(
-      controller: screenshotController,
-      child: Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        padding: hasHeroImage ? const EdgeInsets.all(16.0) : null,
-        child: DevocionalesContentWidget(
-          devocional: currentDevocional,
-          fontSize: _fontSizeController.fontSize,
-          // Hero path: no scroll controller (parent CustomScrollView controls scroll)
-          // Non-hero path: pass controller so content can scroll internally
-          scrollController: hasHeroImage ? null : _scrollController,
-          onStreakBadgeTap: () {
-            AppNavigationShell.selectTab(AppTab.progress);
-          },
-          currentStreak: _currentStreak,
-          streakFuture: _streakFuture,
-          getLocalizedDateFormat: (context) =>
-              LocalizedDateFormatter.formatForContext(context),
-          isFavorite: isFavorite,
-          onFavoriteToggle: () async {
-            final wasAdded = await devocionalProvider.toggleFavorite(
-              currentDevocional.id,
-            );
-            _showFavoritesFeedback(wasAdded);
-          },
-          onShare: () => _shareAsText(currentDevocional),
-          petService: _petService,
-          // Hero path: hero section renders header, so skip here to avoid duplication
-          // Non-hero path: render header normally
-          showHeader: !hasHeroImage,
-          // Hero path: inside CustomScrollView, so don't wrap in ScrollView
-          // Non-hero path: wrap in ScrollView so it can scroll independently
-          wrapInScrollView: !hasHeroImage,
-          ttsUnits: _ttsSections()?.units,
-          currentUnitIndex: _ttsAutoScrollDriver.currentIndex,
-        ),
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      padding: hasHeroImage ? const EdgeInsets.all(16.0) : null,
+      child: DevocionalesContentWidget(
+        devocional: currentDevocional,
+        fontSize: _fontSizeController.fontSize,
+        // Hero path: no scroll controller (parent CustomScrollView controls scroll)
+        // Non-hero path: pass controller so content can scroll internally
+        scrollController: hasHeroImage ? null : _scrollController,
+        onStreakBadgeTap: () {
+          AppNavigationShell.selectTab(AppTab.progress);
+        },
+        currentStreak: _currentStreak,
+        streakFuture: _streakFuture,
+        getLocalizedDateFormat: (context) =>
+            LocalizedDateFormatter.formatForContext(context),
+        isFavorite: isFavorite,
+        onFavoriteToggle: () async {
+          final wasAdded = await devocionalProvider.toggleFavorite(
+            currentDevocional.id,
+          );
+          _showFavoritesFeedback(wasAdded);
+        },
+        onShare: () => DevotionalShareFlow.show(context, currentDevocional),
+        petService: _petService,
+        // Hero path: hero section renders header, so skip here to avoid duplication
+        // Non-hero path: render header normally
+        showHeader: !hasHeroImage,
+        // Hero path: inside CustomScrollView, so don't wrap in ScrollView
+        // Non-hero path: wrap in ScrollView so it can scroll independently
+        wrapInScrollView: !hasHeroImage,
+        ttsUnits: _ttsSections()?.units,
+        currentUnitIndex: _ttsAutoScrollDriver.currentIndex,
       ),
     );
   }
