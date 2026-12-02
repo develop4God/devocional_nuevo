@@ -83,6 +83,7 @@ dependencies:
   collection: ^1.19.1
   firebase_app_installations: ^0.4.3
   diacritic: ^0.1.6
+  path_drawing: ^1.0.1
 
 dev_dependencies:
   file: ^7.0.1

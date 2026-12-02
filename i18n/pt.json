@@ -360,8 +360,8 @@
   "tooltips": {
     "add_prayer": "Adicionar oração",
     "my_prayers": "Minhas Orações",
-    "share_as_text": "Compartilhar como texto",
-    "share_as_image": "Compartilhar como imagem",
+    "share_as_text": "Só texto",
+    "share_as_image": "Com imagem",
     "progress": "Progresso",
     "settings": "Configurações",
     "support": "Apoiar o Ministério",

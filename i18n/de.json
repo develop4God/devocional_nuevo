@@ -360,8 +360,8 @@
   "tooltips": {
     "add_prayer": "Gebet hinzufügen",
     "my_prayers": "Meine Gebete",
-    "share_as_text": "Als Text teilen",
-    "share_as_image": "Als Bild teilen",
+    "share_as_text": "Nur Text",
+    "share_as_image": "Mit Bild",
     "progress": "Fortschritt",
     "settings": "Einstellungen",
     "support": "Das Werk unterstützen",

@@ -360,8 +360,8 @@
   "tooltips": {
     "add_prayer": "Magdagdag ng panalangin",
     "my_prayers": "Ang Aking Mga Panalangin",
-    "share_as_text": "Ibahagi bilang teksto",
-    "share_as_image": "Ibahagi bilang larawan",
+    "share_as_text": "Teksto lang",
+    "share_as_image": "May larawan",
     "progress": "Progreso",
     "settings": "Mga Setting",
     "support": "Suportahan ang Ministeryo",
