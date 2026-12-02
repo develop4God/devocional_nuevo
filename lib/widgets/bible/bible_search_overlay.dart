@@ -1,5 +1,7 @@
 import 'package:bible_reader_core/bible_reader_core.dart';
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
+import 'package:devocional_nuevo/utils/search_highlighter.dart';
+import 'package:devocional_nuevo/widgets/collapsible_search_bar.dart';
 import 'package:flutter/material.dart';
 
 /// A modern search overlay for Bible search functionality
@@ -160,29 +162,16 @@ class _BibleSearchOverlayState extends State<BibleSearchOverlay> {
                         child: TextField(
                           controller: _searchController,
                           focusNode: _searchFocusNode,
-                          decoration: InputDecoration(
+                          decoration: buildSearchInputDecoration(
+                            context,
                             hintText: 'bible.search_placeholder'.tr(),
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: _searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      widget.controller.clearSearch();
-                                      setState(() {});
-                                    },
-                                  )
+                            onClear: _searchController.text.isNotEmpty
+                                ? () {
+                                    _searchController.clear();
+                                    widget.controller.clearSearch();
+                                    setState(() {});
+                                  }
                                 : null,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(25),
-                              borderSide: BorderSide.none,
-                            ),
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHighest,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
                           ),
                           onSubmitted: (query) async {
                             await widget.controller.performSearch(query);
@@ -202,38 +191,15 @@ class _BibleSearchOverlayState extends State<BibleSearchOverlay> {
                                 snapshot.data ?? widget.controller.state;
 
                             if (!state.isSearching) {
-                              return Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24.0),
-                                  child: Text(
-                                    'bible.search_placeholder'.tr(),
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: colorScheme.onSurface.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              return SearchMessage(
+                                message: 'bible.search_placeholder'.tr(),
+                                alpha: 0.5,
                               );
                             }
 
                             if (state.searchResults.isEmpty) {
-                              return Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24.0),
-                                  child: Text(
-                                    'bible.no_matches_retry'.tr(),
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: colorScheme.onSurface.withValues(
-                                        alpha: 0.7,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              return SearchMessage(
+                                message: 'bible.no_matches_retry'.tr(),
                               );
                             }
 
@@ -273,7 +239,7 @@ class _BibleSearchOverlayState extends State<BibleSearchOverlay> {
                                           RichText(
                                             text: TextSpan(
                                               children:
-                                                  _buildHighlightedTextSpans(
+                                                  buildHighlightedTextSpans(
                                                 text,
                                                 state.searchQuery,
                                                 colorScheme,
@@ -299,94 +265,5 @@ class _BibleSearchOverlayState extends State<BibleSearchOverlay> {
         ),
       ),
     );
-  }
-
-  List<TextSpan> _buildHighlightedTextSpans(
-    String text,
-    String query,
-    ColorScheme colorScheme,
-  ) {
-    if (query.trim().isEmpty) {
-      return [
-        TextSpan(
-          text: text,
-          style: TextStyle(
-            fontSize: 15,
-            color: colorScheme.onSurface,
-            height: 1.4,
-          ),
-        ),
-      ];
-    }
-
-    final List<TextSpan> spans = [];
-    final lowerText = text.toLowerCase();
-    final queryWords = query
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
-
-    int lastIndex = 0;
-
-    while (lastIndex < text.length) {
-      int matchIndex = -1;
-      int matchLength = 0;
-
-      for (final word in queryWords) {
-        if (word.isEmpty) continue;
-        final index = lowerText.indexOf(word, lastIndex);
-        if (index != -1 && (matchIndex == -1 || index < matchIndex)) {
-          matchIndex = index;
-          matchLength = word.length;
-        }
-      }
-
-      if (matchIndex == -1) {
-        spans.add(
-          TextSpan(
-            text: text.substring(lastIndex),
-            style: TextStyle(
-              fontSize: 15,
-              color: colorScheme.onSurface,
-              height: 1.4,
-            ),
-          ),
-        );
-        break;
-      }
-
-      if (matchIndex > lastIndex) {
-        spans.add(
-          TextSpan(
-            text: text.substring(lastIndex, matchIndex),
-            style: TextStyle(
-              fontSize: 15,
-              color: colorScheme.onSurface,
-              height: 1.4,
-            ),
-          ),
-        );
-      }
-
-      spans.add(
-        TextSpan(
-          text: text.substring(matchIndex, matchIndex + matchLength),
-          style: TextStyle(
-            fontSize: 15,
-            color: colorScheme.onSurface,
-            height: 1.4,
-            fontWeight: FontWeight.bold,
-            backgroundColor: colorScheme.primaryContainer,
-            decoration: TextDecoration.underline,
-            decorationColor: colorScheme.primary,
-          ),
-        ),
-      );
-
-      lastIndex = matchIndex + matchLength;
-    }
-
-    return spans;
   }
 }

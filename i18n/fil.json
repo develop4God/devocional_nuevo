@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "Maghanap",
+    "search_hint": "Maghanap ng mga panalangin, pasasalamat at patotoo...",
+    "no_search_results": "Walang nahanap na tugma",
     "invitation_title": "Imbitasyon sa Panalangin",
     "invitation_message": "Nais mo bang manalangin ngayon?",
     "invitation_content": "\"Ngunit kapag mananalangin ka, pumasok ka sa iyong silid at isara mo ang pinto. Saka ka manalangin sa iyong Ama na hindi mo nakikita, at ang iyong Ama na nakakakita ng ginagawa mo sa lihim ang siyang magbibigay sa iyo ng gantimpala.\" - Mateo 6:6",

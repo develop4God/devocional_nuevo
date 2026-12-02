@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "Pesquisar",
+    "search_hint": "Pesquisar orações, ações de graças e testemunhos...",
+    "no_search_results": "Nenhuma correspondência encontrada",
     "invitation_title": "Convite à Oração",
     "invitation_message": "Gostaria de orar agora?",
     "invitation_content": "\"Mas tu, quando orares, entra no teu aposento e, fechando a tua porta, ora a teu Pai que está em secreto; e teu Pai, que vê em secreto, te recompensará publicamente.\" - Mateus 6:6 (ARC)",
