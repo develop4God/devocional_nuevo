@@ -46,9 +46,9 @@ void main() {
       expect(joined(spans), 'grace and peace');
     });
 
-    test('highlight is a translucent secondary tint, not a solid fill', () {
-      // The app themes use ColorScheme.fromSwatch, where secondaryContainer
-      // is the full-strength secondary color and would hide the text.
+    test('default highlight is a light secondary tint, not a solid fill', () {
+      // ColorScheme.fromSwatch makes *Container colors fully saturated, which
+      // hides the text, so the highlight must stay translucent.
       final swatchScheme = ColorScheme.fromSwatch(
         primarySwatch: Colors.deepPurple,
         accentColor: Colors.deepPurpleAccent,
@@ -56,10 +56,37 @@ void main() {
       final span =
           buildHighlightedTextSpans('grace', 'grace', swatchScheme).single;
       final background = span.style!.backgroundColor!;
+      expect(background.a, lessThan(0.5));
       expect(background.toARGB32() & 0x00FFFFFF,
           swatchScheme.secondary.toARGB32() & 0x00FFFFFF);
-      expect(background.a, lessThan(0.5));
       expect(span.style?.decorationColor, swatchScheme.secondary);
+    });
+
+    test('a query of only an accent mark does not throw or highlight', () {
+      // U+0301 (combining acute) folds to nothing, so it must not become an
+      // empty search term.
+      late List<TextSpan> spans;
+      expect(() {
+        spans = buildHighlightedTextSpans('grace', '́', scheme);
+      }, returnsNormally);
+      expect(highlighted(spans), isEmpty);
+      expect(joined(spans), 'grace');
+    });
+
+    test('an accent-only word next to a real word still highlights the word',
+        () {
+      final spans =
+          buildHighlightedTextSpans('oración hoy', '́ oracion', scheme);
+      expect(highlighted(spans), ['oración']);
+      expect(joined(spans), 'oración hoy');
+    });
+
+    test('highlights characters outside the basic plane', () {
+      // U+10400 (Deseret capital long I) lowercases to U+10428.
+      final spans =
+          buildHighlightedTextSpans('x \u{10400} y', '\u{10428}', scheme);
+      expect(highlighted(spans), ['\u{10400}']);
+      expect(joined(spans), 'x \u{10400} y');
     });
 
     test('empty text yields no spans', () {

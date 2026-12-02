@@ -1,12 +1,13 @@
 import 'package:devocional_nuevo/utils/search_query_matcher.dart';
 import 'package:flutter/material.dart';
 
-/// Builds text spans for [text] with every occurrence of the words in [query]
+/// Builds text spans for [text] with every occurrence of the terms in [query]
 /// highlighted, case- and accent-insensitively (the same rules as
 /// [matchesSearchQuery]). The original text is preserved in the spans.
 ///
 /// [baseStyle] styles plain and highlighted spans; when omitted, the Bible
-/// reader style (15px, `onSurface`, 1.4 line height) is used. Shared by the
+/// reader style (15px, `onSurface`, 1.4 line height) is used. Matches get a
+/// light translucent secondary tint with a secondary underline. Shared by the
 /// Bible search overlay and the prayers lists.
 List<TextSpan> buildHighlightedTextSpans(
   String text,
@@ -24,23 +25,23 @@ List<TextSpan> buildHighlightedTextSpans(
   );
 
   if (text.isEmpty) return [];
-  final queryWords = splitSearchWords(query).map(foldSearchText).toList();
-  if (queryWords.isEmpty) return [TextSpan(text: text, style: plainStyle)];
+  final terms = searchTermsOf(query);
+  if (terms.isEmpty) return [TextSpan(text: text, style: plainStyle)];
 
-  final folded = _foldWithIndexMap(text);
+  final folded = _FoldedText.of(text);
   final spans = <TextSpan>[];
   var lastIndex = 0; // position in the original text
 
   while (lastIndex < text.length) {
     var matchStart = -1; // positions in the folded text
     var matchEnd = -1;
-    final searchFrom = folded.foldedIndexOf(lastIndex);
+    final searchFrom = folded.foldedIndexAtOrAfter(lastIndex);
 
-    for (final word in queryWords) {
-      final index = folded.text.indexOf(word, searchFrom);
+    for (final term in terms) {
+      final index = folded.text.indexOf(term, searchFrom);
       if (index != -1 && (matchStart == -1 || index < matchStart)) {
         matchStart = index;
-        matchEnd = index + word.length;
+        matchEnd = index + term.length;
       }
     }
 
@@ -49,8 +50,8 @@ List<TextSpan> buildHighlightedTextSpans(
       break;
     }
 
-    final origStart = folded.origIndex[matchStart];
-    final origEnd = folded.origIndex[matchEnd - 1] + 1;
+    final origStart = folded.origStart[matchStart];
+    final origEnd = folded.origEnd[matchEnd - 1];
     if (origStart > lastIndex) {
       spans.add(
         TextSpan(text: text.substring(lastIndex, origStart), style: plainStyle),
@@ -98,30 +99,39 @@ class HighlightedSearchText extends StatelessWidget {
   }
 }
 
-/// Folded (accent- and case-insensitive) text with, for every folded code
-/// unit, the index of the original code unit it came from.
+/// Folded (accent- and case-insensitive) text. For every folded code unit it
+/// keeps the original start and end offsets of the character it came from.
+/// Folding works per character (per rune), so characters outside the basic
+/// plane, which are surrogate pairs in UTF-16, fold correctly too.
 class _FoldedText {
   final String text;
-  final List<int> origIndex;
+  final List<int> origStart;
+  final List<int> origEnd;
 
-  _FoldedText(this.text, this.origIndex);
+  _FoldedText(this.text, this.origStart, this.origEnd);
 
-  /// First folded position that maps to an original index >= [orig].
-  int foldedIndexOf(int orig) {
-    final i = origIndex.indexWhere((o) => o >= orig);
+  factory _FoldedText.of(String source) {
+    final buffer = StringBuffer();
+    final starts = <int>[];
+    final ends = <int>[];
+    var offset = 0;
+    for (final rune in source.runes) {
+      final char = String.fromCharCodes([rune]);
+      final folded = foldSearchText(char);
+      buffer.write(folded);
+      for (var j = 0; j < folded.length; j++) {
+        starts.add(offset);
+        ends.add(offset + char.length);
+      }
+      offset += char.length;
+    }
+    return _FoldedText(buffer.toString(), starts, ends);
+  }
+
+  /// First folded position whose original character starts at or after
+  /// [orig].
+  int foldedIndexAtOrAfter(int orig) {
+    final i = origStart.indexWhere((o) => o >= orig);
     return i == -1 ? text.length : i;
   }
-}
-
-_FoldedText _foldWithIndexMap(String text) {
-  final buffer = StringBuffer();
-  final origIndex = <int>[];
-  for (var i = 0; i < text.length; i++) {
-    final folded = foldSearchText(text[i]);
-    buffer.write(folded);
-    for (var j = 0; j < folded.length; j++) {
-      origIndex.add(i);
-    }
-  }
-  return _FoldedText(buffer.toString(), origIndex);
 }

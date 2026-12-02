@@ -16,14 +16,23 @@ List<String> splitSearchWords(String query) {
 /// The single folding rule shared by the list filter and the highlighter.
 String foldSearchText(String text) => removeDiacritics(text).toLowerCase();
 
-/// Returns true when [text] contains every word of [query] (AND,
+/// The folded search terms of [query]. Words that fold to nothing (for example
+/// a lone accent mark) are dropped, so they never match or highlight anything.
+List<String> searchTermsOf(String query) {
+  return splitSearchWords(query)
+      .map(foldSearchText)
+      .where((term) => term.isNotEmpty)
+      .toList();
+}
+
+/// Returns true when [text] contains every term of [query] (AND,
 /// case- and accent-insensitive: "sanacion" matches "Sanación"). An empty or
 /// whitespace-only query matches everything.
 bool matchesSearchQuery(String text, String query) {
-  final words = splitSearchWords(query);
-  if (words.isEmpty) return true;
+  final terms = searchTermsOf(query);
+  if (terms.isEmpty) return true;
   final foldedText = foldSearchText(text);
-  return words.every((word) => foldedText.contains(foldSearchText(word)));
+  return terms.every(foldedText.contains);
 }
 
 /// Filters [items] keeping those whose [textOf] value matches [query].

@@ -69,6 +69,11 @@ void main() {
       expect(matchesSearchQuery('', 'a'), isFalse);
     });
 
+    test('a query that folds to nothing (accent mark only) matches everything',
+        () {
+      expect(matchesSearchQuery('hello world', '́'), isTrue);
+    });
+
     test('extra whitespace between words is ignored', () {
       expect(
         matchesSearchQuery('hello big world', '  hello    world '),
