@@ -12,14 +12,18 @@ List<String> splitSearchWords(String query) {
       .toList();
 }
 
+/// Lowercases [text] and strips accents, so "Sanación" becomes "sanacion".
+/// The single folding rule shared by the list filter and the highlighter.
+String foldSearchText(String text) => removeDiacritics(text).toLowerCase();
+
 /// Returns true when [text] contains every word of [query] (AND,
 /// case- and accent-insensitive: "sanacion" matches "Sanación"). An empty or
 /// whitespace-only query matches everything.
 bool matchesSearchQuery(String text, String query) {
   final words = splitSearchWords(query);
   if (words.isEmpty) return true;
-  final foldedText = removeDiacritics(text).toLowerCase();
-  return words.every((word) => foldedText.contains(removeDiacritics(word)));
+  final foldedText = foldSearchText(text);
+  return words.every((word) => foldedText.contains(foldSearchText(word)));
 }
 
 /// Filters [items] keeping those whose [textOf] value matches [query].

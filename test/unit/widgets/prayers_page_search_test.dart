@@ -166,6 +166,65 @@ void main() {
   }
 
   group('PrayersPage search', () {
+    List<String> highlightedWords(WidgetTester tester) {
+      final words = <String>[];
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        final root = text.textSpan;
+        if (root is! TextSpan) continue;
+        root.visitChildren((span) {
+          if (span is TextSpan && span.style?.fontWeight == FontWeight.bold) {
+            words.add(span.text!);
+          }
+          return true;
+        });
+      }
+      return words;
+    }
+
+    testWidgets('highlights the matched word on prayer cards', (tester) async {
+      await pumpPage(tester);
+      await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'HEALING');
+      await tester.pump();
+
+      expect(highlightedWords(tester), ['healing']);
+    });
+
+    testWidgets('highlights on the answered, thanksgiving and testimony tabs', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      final expected = {
+        1: ('answered', 'answered'),
+        2: ('sun', 'sun'),
+        3: ('bread', 'bread')
+      };
+      for (final entry in expected.entries) {
+        await goToTab(tester, entry.key);
+        await openSearch(tester);
+        await tester.enterText(find.byType(TextField), entry.value.$1);
+        await tester.pump();
+        expect(highlightedWords(tester).where((w) => w == entry.value.$2),
+            isNotEmpty,
+            reason: 'tab ${entry.key}');
+      }
+    });
+
+    testWidgets('no highlight when the query is empty or cleared', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      expect(highlightedWords(tester), isEmpty);
+
+      await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'healing');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pump();
+
+      expect(highlightedWords(tester), isEmpty);
+    });
+
     testWidgets('search bar is hidden by default, icon is visible', (
       tester,
     ) async {

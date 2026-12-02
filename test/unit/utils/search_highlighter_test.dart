@@ -46,8 +46,55 @@ void main() {
       expect(joined(spans), 'grace and peace');
     });
 
+    test('highlight is a translucent secondary tint, not a solid fill', () {
+      // The app themes use ColorScheme.fromSwatch, where secondaryContainer
+      // is the full-strength secondary color and would hide the text.
+      final swatchScheme = ColorScheme.fromSwatch(
+        primarySwatch: Colors.deepPurple,
+        accentColor: Colors.deepPurpleAccent,
+      );
+      final span =
+          buildHighlightedTextSpans('grace', 'grace', swatchScheme).single;
+      final background = span.style!.backgroundColor!;
+      expect(background.toARGB32() & 0x00FFFFFF,
+          swatchScheme.secondary.toARGB32() & 0x00FFFFFF);
+      expect(background.a, lessThan(0.5));
+      expect(span.style?.decorationColor, swatchScheme.secondary);
+    });
+
     test('empty text yields no spans', () {
       expect(buildHighlightedTextSpans('', 'a', scheme), isEmpty);
+    });
+
+    test('is accent-insensitive in both directions, keeps original text', () {
+      final spans = buildHighlightedTextSpans(
+          'Oración de sanación', 'oracion SANACION', scheme);
+      expect(highlighted(spans), ['Oración', 'sanación']);
+      expect(joined(spans), 'Oración de sanación');
+
+      final reverse =
+          buildHighlightedTextSpans('Oracion y sanacion', 'sanación', scheme);
+      expect(highlighted(reverse), ['sanacion']);
+      expect(joined(reverse), 'Oracion y sanacion');
+    });
+
+    test('baseStyle is applied to plain and highlighted spans', () {
+      const base = TextStyle(fontSize: 22, color: Colors.green);
+      final spans = buildHighlightedTextSpans(
+          'grace and peace', 'peace', scheme,
+          baseStyle: base);
+      expect(spans, hasLength(2));
+      for (final span in spans) {
+        expect(span.style?.fontSize, 22);
+      }
+      expect(spans.first.style?.color, Colors.green);
+      expect(spans.last.style?.fontWeight, FontWeight.bold);
+    });
+
+    test('default style is unchanged when baseStyle is omitted', () {
+      final spans = buildHighlightedTextSpans('a b', 'zzz', scheme);
+      expect(spans.single.style?.fontSize, 15);
+      expect(spans.single.style?.height, 1.4);
     });
   });
 }

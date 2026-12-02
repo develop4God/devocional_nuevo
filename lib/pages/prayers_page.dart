@@ -15,6 +15,7 @@ import 'package:devocional_nuevo/models/testimony_model.dart';
 import 'package:devocional_nuevo/models/thanksgiving_model.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
+import 'package:devocional_nuevo/utils/search_highlighter.dart';
 import 'package:devocional_nuevo/utils/search_query_matcher.dart';
 import 'package:devocional_nuevo/widgets/add_entry_choice_modal.dart';
 import 'package:devocional_nuevo/widgets/add_prayer_modal.dart';
@@ -792,8 +793,9 @@ class _PrayersPageState extends State<PrayersPage>
             ),
             const SizedBox(height: 6), // Reducido para autofit
             // Prayer text
-            Text(
-              prayer.text,
+            HighlightedSearchText(
+              text: prayer.text,
+              query: _search.query,
               style: textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurface,
                 height: 1.4,
@@ -1133,8 +1135,9 @@ class _PrayersPageState extends State<PrayersPage>
             ),
             const SizedBox(height: 6),
             // Mostrar el texto completo de thanksgiving debajo del header
-            Text(
-              thanksgiving.text,
+            HighlightedSearchText(
+              text: thanksgiving.text,
+              query: _search.query,
               style: textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurface,
                 height: 1.4,
@@ -1353,8 +1356,9 @@ class _PrayersPageState extends State<PrayersPage>
             ),
             const SizedBox(height: 6),
             // Mostrar el texto completo de testimony debajo del header
-            Text(
-              testimony.text,
+            HighlightedSearchText(
+              text: testimony.text,
+              query: _search.query,
               style: textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurface,
                 height: 1.4,
