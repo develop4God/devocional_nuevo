@@ -87,7 +87,7 @@
   },
   "prayer": {
     "search": "検索",
-    "search_hint": "祈り、感謝、証しを検索...",
+    "search_hint": "検索...",
     "no_search_results": "一致する結果がありません",
     "invitation_title": "祈りへの招き",
     "invitation_message": "今祈りませんか？",

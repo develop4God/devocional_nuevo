@@ -87,7 +87,7 @@
   },
   "prayer": {
     "search": "Buscar",
-    "search_hint": "Buscar oraciones, agradecimientos y testimonios...",
+    "search_hint": "Buscar...",
     "no_search_results": "No se encontraron coincidencias",
     "invitation_title": "Invitación a Orar",
     "invitation_message": "¿Te gustaría orar ahora?",

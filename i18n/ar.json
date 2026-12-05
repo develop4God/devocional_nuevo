@@ -87,7 +87,7 @@
   },
   "prayer": {
     "search": "بحث",
-    "search_hint": "ابحث في الصلوات وعبارات الشكر والشهادات...",
+    "search_hint": "بحث...",
     "no_search_results": "لم يتم العثور على نتائج",
     "invitation_title": "دعوة للصلاة",
     "invitation_message": "هل تودّ الصلاة الآن؟",

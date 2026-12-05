@@ -87,7 +87,7 @@
   },
   "prayer": {
     "search": "Rechercher",
-    "search_hint": "Rechercher prières, actions de grâce et témoignages...",
+    "search_hint": "Rechercher...",
     "no_search_results": "Aucun résultat trouvé",
     "invitation_title": "Invitation à la Prière",
     "invitation_message": "Souhaitez-vous prier maintenant ?",

@@ -87,7 +87,7 @@
   },
   "prayer": {
     "search": "Search",
-    "search_hint": "Search prayers, thanksgivings and testimonies...",
+    "search_hint": "Search...",
     "no_search_results": "No matches found",
     "invitation_title": "Invitation to Pray",
     "invitation_message": "Would you like to pray now?",

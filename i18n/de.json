@@ -87,7 +87,7 @@
   },
   "prayer": {
     "search": "Suchen",
-    "search_hint": "Gebete, Danksagungen und Zeugnisse durchsuchen...",
+    "search_hint": "Suchen...",
     "no_search_results": "Keine Treffer gefunden",
     "invitation_title": "Einladung zum Gebet",
     "invitation_message": "Möchtest du jetzt beten?",
