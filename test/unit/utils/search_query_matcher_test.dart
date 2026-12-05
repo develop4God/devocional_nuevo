@@ -6,6 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('matchesSearchQuery', () {
+    test('matches decomposed (NFD) accents in text and query', () {
+      expect(matchesSearchQuery('Sanacio\u0301n', 'sanacion'), isTrue);
+      expect(matchesSearchQuery('Sanación', 'sanacio\u0301n'), isTrue);
+      expect(matchesSearchQuery('Sanacio\u0301n', 'paz'), isFalse);
+    });
+
     test('empty query matches everything', () {
       expect(matchesSearchQuery('Any text', ''), isTrue);
     });

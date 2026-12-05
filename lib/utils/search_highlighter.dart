@@ -131,7 +131,17 @@ class _FoldedText {
   /// First folded position whose original character starts at or after
   /// [orig].
   int foldedIndexAtOrAfter(int orig) {
-    final i = origStart.indexWhere((o) => o >= orig);
-    return i == -1 ? text.length : i;
+    // origStart is non-decreasing, so binary search keeps this O(log n).
+    var low = 0;
+    var high = origStart.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (origStart[mid] >= orig) {
+        high = mid;
+      } else {
+        low = mid + 1;
+      }
+    }
+    return low;
   }
 }

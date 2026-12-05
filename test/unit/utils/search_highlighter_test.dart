@@ -123,5 +123,27 @@ void main() {
       expect(spans.single.style?.fontSize, 15);
       expect(spans.single.style?.height, 1.4);
     });
+    test('matches decomposed (NFD) accents and keeps the mark in the span', () {
+      const nfd = 'Sanacio\u0301n del alma'; // "Sanación" with a combining mark
+      final spans = buildHighlightedTextSpans(nfd, 'sanacion', scheme);
+      expect(joined(spans), nfd);
+      expect(highlighted(spans), ['Sanacio\u0301n']);
+    });
+
+    test('a decomposed query matches precomposed text', () {
+      final spans = buildHighlightedTextSpans(
+        'Sanación',
+        'sanacio\u0301n',
+        scheme,
+      );
+      expect(highlighted(spans), ['Sanación']);
+    });
+
+    test('highlights every match in a long text', () {
+      final text = List.filled(5000, 'paz').join(' ');
+      final spans = buildHighlightedTextSpans(text, 'paz', scheme);
+      expect(joined(spans), text);
+      expect(highlighted(spans), hasLength(5000));
+    });
   });
 }
