@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "Search",
+    "search_hint": "Search...",
+    "no_search_results": "No matches found",
     "invitation_title": "Invitation to Pray",
     "invitation_message": "Would you like to pray now?",
     "invitation_content": "\"But you, when you pray, enter into your room, and when you have shut your door, pray to your Father who is in secret; and your Father who sees in secret will reward you openly.\" - Matthew 6:6 (NKJV)",

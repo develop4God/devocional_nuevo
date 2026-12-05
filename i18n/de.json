@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "Suchen",
+    "search_hint": "Suchen...",
+    "no_search_results": "Keine Treffer gefunden",
     "invitation_title": "Einladung zum Gebet",
     "invitation_message": "Möchtest du jetzt beten?",
     "invitation_content": "„Du aber, wenn du betest, geh in dein Kämmerlein und schließ die Tür zu und bete zu deinem Vater, der im Verborgenen ist; und dein Vater, der in das Verborgene sieht, wird es dir vergelten.“ – Matthäus 6,6",

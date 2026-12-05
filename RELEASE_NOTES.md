@@ -7,6 +7,7 @@
 
 💾 La imagen con el versículo puede guardarse o compartirse individualmente.
 
+🔎 Busca en tus oraciones, agradecimientos y testimonios, con las palabras resaltadas.
 🙏 Gracias por ser parte de nuestro ministerio, Dios les bendiga.
 </es-419>
 <es-ES>
@@ -18,6 +19,7 @@
 
 💾 La imagen con el versículo puede guardarse o compartirse individualmente.
 
+🔎 Busca en tus oraciones, agradecimientos y testimonios, con las palabras resaltadas.
 🙏 Gracias por ser parte de nuestro ministerio, Dios os bendiga.
 </es-ES>
 <ar>
@@ -29,6 +31,7 @@
 
 💾 يمكن حفظ الصورة مع الآية أو مشاركتها بشكل منفصل.
 
+🔎 ابحث في صلواتك وشكرك وشهاداتك، مع تمييز الكلمات التي تجدها.
 🙏 شكرًا لكونك جزءًا من خدمتنا، بارككم الله.
 </ar>
 <de-DE>
@@ -40,6 +43,7 @@
 
 💾 Das Bild mit dem Vers kann auch einzeln gespeichert oder geteilt werden.
 
+🔎 Durchsuche deine Gebete, Dankesbekundungen und Zeugnisse, mit hervorgehobenen Treffern.
 🙏 Danke, dass du Teil unseres Ministeriums bist, Gott segne euch.
 </de-DE>
 <en-US>
@@ -51,6 +55,7 @@
 
 💾 The image with the verse can be saved or shared on its own.
 
+🔎 Search your prayers, thanksgivings and testimonies, with matches highlighted.
 🙏 Thank you for being part of our ministry, God bless you.
 </en-US>
 <fr-FR>
@@ -62,6 +67,7 @@
 
 💾 L'image avec le verset peut aussi être enregistrée ou partagée séparément.
 
+🔎 Recherchez dans vos prières, remerciements et témoignages, avec les mots trouvés en surbrillance.
 🙏 Merci de faire partie de notre ministère, que Dieu vous bénisse.
 </fr-FR>
 <hi-IN>
@@ -73,6 +79,7 @@
 
 💾 पद वाली छवि को अलग से सहेजा या साझा भी किया जा सकता है।
 
+🔎 अपनी प्रार्थनाएँ, आभार और गवाहियाँ खोजें, मिलते शब्द हाइलाइट होंगे।
 🙏 हमारी सेवकाई का हिस्सा बनने के लिए धन्यवाद, परमेश्वर आपको आशीर्वाद दे।
 </hi-IN>
 <ja-JP>
@@ -84,6 +91,7 @@
 
 💾 聖句入りの画像は、単体で保存したり共有したりすることもできます。
 
+🔎 祈り、感謝、証しを検索できます。見つかった語句はハイライトされます。
 🙏 私たちのミニストリーの一員でいてくださり、ありがとうございます。神の祝福がありますように。
 </ja-JP>
 <pt-BR>
@@ -95,6 +103,7 @@
 
 💾 A imagem com o versículo também pode ser salva ou compartilhada separadamente.
 
+🔎 Pesquise suas orações, agradecimentos e testemunhos, com as palavras encontradas destacadas.
 🙏 Obrigado por fazer parte do nosso ministério, Deus abençoe vocês.
 </pt-BR>
 <zh-CN>
@@ -106,6 +115,7 @@
 
 💾 带经文的图片也可以单独保存或分享。
 
+🔎 可搜索祈祷、感恩和见证，并高亮显示匹配的文字。
 🙏 感谢您成为我们事工的一份子，愿神祝福大家。
 </zh-CN>
 <fil>
@@ -117,5 +127,6 @@
 
 💾 Ang larawang may talata ay maaaring i-save o ibahagi nang mag-isa.
 
+🔎 Maghanap sa iyong mga panalangin, pasasalamat, at patotoo, na may naka-highlight na mga salitang nahanap.
 🙏 Salamat sa pagiging bahagi ng aming ministeryo, pagpalain kayo ng Diyos.
 </fil>

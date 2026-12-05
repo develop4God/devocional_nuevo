@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "搜索",
+    "search_hint": "搜索...",
+    "no_search_results": "未找到匹配项",
     "invitation_title": "祷告邀请",
     "invitation_message": "您现在想祷告吗？",
     "invitation_content": "「你祷告的时候，要进你的内屋，关上门，祷告你在暗中的父；你父在暗中察看，必然报答你。」- 马太福音 6:6",

@@ -86,6 +86,9 @@
     "share_footer_developer": "Develop4God"
   },
   "prayer": {
+    "search": "Buscar",
+    "search_hint": "Buscar...",
+    "no_search_results": "No se encontraron coincidencias",
     "invitation_title": "Invitación a Orar",
     "invitation_message": "¿Te gustaría orar ahora?",
     "invitation_content": "\"Mas tú, cuando ores, entra en tu aposento, y cerrada la puerta, ora a tu Padre que está en secreto; y tu Padre que ve en lo secreto te recompensará en público.\" - Mateo 6:6 (RVR1960)",
