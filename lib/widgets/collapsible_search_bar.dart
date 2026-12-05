@@ -1,25 +1,30 @@
 import 'package:flutter/material.dart';
 
-/// Rounded, filled search field decoration with an optional clear button.
-/// Extracted from the Bible search overlay.
+/// Rounded, filled search field decoration with an optional clear button,
+/// shared by the Bible search overlay and the prayers search bar. Uses the
+/// secondary-tinted card style of the in-app banners instead of a neutral grey
+/// fill and a black focus outline.
 InputDecoration buildSearchInputDecoration(
   BuildContext context, {
   required String hintText,
   VoidCallback? onClear,
 }) {
-  final colorScheme = Theme.of(context).colorScheme;
+  final secondary = Theme.of(context).colorScheme.secondary;
+  OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(25),
+        borderSide: BorderSide(color: color, width: width),
+      );
   return InputDecoration(
     hintText: hintText,
     prefixIcon: const Icon(Icons.search),
     suffixIcon: onClear != null
         ? IconButton(icon: const Icon(Icons.clear), onPressed: onClear)
         : null,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(25),
-      borderSide: BorderSide.none,
-    ),
+    border: border(Colors.transparent, 0),
+    enabledBorder: border(secondary.withValues(alpha: 0.35), 1),
+    focusedBorder: border(secondary, 1.5),
     filled: true,
-    fillColor: colorScheme.surfaceContainerHighest,
+    fillColor: secondary.withValues(alpha: 0.12),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
   );
 }

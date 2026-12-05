@@ -410,6 +410,25 @@ void main() {
     });
   });
 
+  group('PrayersPage search field decoration', () {
+    testWidgets('uses the shared search decoration', (tester) async {
+      await pumpPage(tester);
+      await openSearch(tester);
+
+      final field = find.byType(TextField);
+      final actual = tester.widget<TextField>(field).decoration!;
+      final shared = buildSearchInputDecoration(
+        tester.element(field),
+        hintText: actual.hintText!,
+      );
+
+      expect(actual.filled, shared.filled);
+      expect(actual.fillColor, shared.fillColor);
+      expect(actual.enabledBorder, shared.enabledBorder);
+      expect(actual.focusedBorder, shared.focusedBorder);
+    });
+  });
+
   group('PrayersPage search in a short viewport', () {
     // App bar (kToolbarHeight) + a 100px body, below the compact threshold.
     const shortLandscape = Size(872, 100 + kToolbarHeight);
