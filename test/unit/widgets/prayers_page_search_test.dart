@@ -20,6 +20,7 @@ import 'package:devocional_nuevo/models/thanksgiving_model.dart';
 import 'package:devocional_nuevo/pages/prayers_page.dart';
 import 'package:devocional_nuevo/services/localization_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
+import 'package:devocional_nuevo/widgets/collapsible_search_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,8 +134,11 @@ void main() {
     );
   });
 
-  Future<void> pumpPage(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 2400);
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    Size size = const Size(1200, 2400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -403,6 +407,77 @@ void main() {
 
       await goToTab(tester, 0);
       expect(find.textContaining('Beta family'), findsOneWidget);
+    });
+  });
+
+  group('PrayersPage search in a short viewport', () {
+    // App bar (kToolbarHeight) + a 100px body, below the compact threshold.
+    const shortLandscape = Size(872, 100 + kToolbarHeight);
+
+    void closeSearchBar(WidgetTester tester) => tester
+        .widget<CollapsibleSearchBar>(find.byType(CollapsibleSearchBar))
+        .onClose();
+
+    testWidgets('opening search does not overflow and hides the tab strip', (
+      tester,
+    ) async {
+      await pumpPage(tester, size: shortLandscape);
+      await openSearch(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(TabBar), findsNothing);
+    });
+
+    testWidgets('closing search restores the tab strip', (tester) async {
+      await pumpPage(tester, size: shortLandscape);
+      await openSearch(tester);
+      closeSearchBar(tester);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TabBar), findsOneWidget);
+    });
+
+    testWidgets('normal height keeps the tab strip while searching', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      await openSearch(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(TabBar), findsOneWidget);
+    });
+
+    testWidgets('selected tab survives hiding the tab strip', (tester) async {
+      await pumpPage(tester, size: shortLandscape);
+      await goToTab(tester, 2);
+      final controller = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+      await openSearch(tester);
+      expect(find.byType(TabBar), findsNothing);
+      closeSearchBar(tester);
+      await tester.pump();
+
+      expect(controller.index, 2);
+      expect(find.byType(TabBar), findsOneWidget);
+    });
+
+    testWidgets('keyboard inset alone shrinks the body and hides the strip', (
+      tester,
+    ) async {
+      // Tall enough on its own; only the keyboard leaves a 100px body.
+      const size = Size(872, 400);
+      await pumpPage(tester, size: size);
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: size.height - kToolbarHeight - 100,
+      );
+      addTearDown(tester.view.resetViewInsets);
+      await openSearch(tester);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TabBar), findsNothing);
     });
   });
 }

@@ -49,6 +49,11 @@ class _PrayersPageState extends State<PrayersPage>
   final SearchStateController _search = SearchStateController();
   int _lastTabIndex = 0;
 
+  /// Below this body height (landscape with the keyboard up) the search bar
+  /// and the tab strip no longer fit together (~130px needed), so the tab strip
+  /// is hidden while the search is open.
+  static const double _minBodyHeightForTabStrip = 200;
+
   @override
   void initState() {
     super.initState();
@@ -139,342 +144,367 @@ class _PrayersPageState extends State<PrayersPage>
             ),
           ],
         ),
-        body: Column(
-          children: [
-            if (_search.isOpen)
-              CollapsibleSearchBar(
-                controller: _search.textController,
-                hintText: 'prayer.search_hint'.tr(),
-                onChanged: _search.setQuery,
-                onClose: _search.close,
-              ),
-            // Container para las tabs en la parte blanca
-            Container(
-              color: colorScheme.surface,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TabBar(
-                      controller: _tabController,
-                      indicatorColor: colorScheme.primary,
-                      labelColor: colorScheme.primary,
-                      unselectedLabelColor: colorScheme.onSurface.withValues(
-                        alpha: 0.6,
-                      ),
-                      labelPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 0,
-                      ),
-                      tabs: [
-                        // Tab 1: Active Prayers with count badge
-                        Tab(
-                          height: 72,
-                          child: BlocBuilder<PrayerBloc, PrayerState>(
-                            builder: (context, state) {
-                              final count = state is PrayerLoaded
-                                  ? state.activePrayersCount
-                                  : 0;
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.schedule, size: 22),
-                                      const SizedBox(height: 2),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'prayer.prayers'.tr(),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final hideTabStrip = _search.isOpen &&
+                constraints.maxHeight < _minBodyHeightForTabStrip;
+            return Column(
+              children: [
+                if (_search.isOpen)
+                  CollapsibleSearchBar(
+                    controller: _search.textController,
+                    hintText: 'prayer.search_hint'.tr(),
+                    onChanged: _search.setQuery,
+                    onClose: _search.close,
+                  ),
+                // Container para las tabs en la parte blanca
+                if (!hideTabStrip)
+                  Container(
+                    color: colorScheme.surface,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TabBar(
+                            controller: _tabController,
+                            indicatorColor: colorScheme.primary,
+                            labelColor: colorScheme.primary,
+                            unselectedLabelColor:
+                                colorScheme.onSurface.withValues(
+                              alpha: 0.6,
+                            ),
+                            labelPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 0,
+                            ),
+                            tabs: [
+                              // Tab 1: Active Prayers with count badge
+                              Tab(
+                                height: 72,
+                                child: BlocBuilder<PrayerBloc, PrayerState>(
+                                  builder: (context, state) {
+                                    final count = state is PrayerLoaded
+                                        ? state.activePrayersCount
+                                        : 0;
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.schedule,
+                                                size: 22),
+                                            const SizedBox(height: 2),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'prayer.prayers'.tr(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.fade,
+                                              ),
+                                            ),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'prayer.active'.tr(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                    fontSize: 13),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.fade,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (count > 0)
+                                          Positioned(
+                                            right: -8,
+                                            top: -4,
+                                            child: _buildCountBadge(
+                                              count,
+                                              colorScheme.primary.withValues(
+                                                alpha: 0.4,
+                                              ),
+                                            ),
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.fade,
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                              // Tab 2: Answered Prayers with count badge
+                              Tab(
+                                height: 72,
+                                child: BlocBuilder<PrayerBloc, PrayerState>(
+                                  builder: (context, state) {
+                                    final count = state is PrayerLoaded
+                                        ? state.answeredPrayersCount
+                                        : 0;
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.check_circle_outline,
+                                              size: 22,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'prayer.prayers'.tr(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.fade,
+                                              ),
+                                            ),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'prayer.answered_prayers'.tr(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                    fontSize: 13),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.fade,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'prayer.active'.tr(),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(fontSize: 13),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.fade,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (count > 0)
-                                    Positioned(
-                                      right: -8,
-                                      top: -4,
-                                      child: _buildCountBadge(
-                                        count,
-                                        colorScheme.primary.withValues(
-                                          alpha: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        // Tab 2: Answered Prayers with count badge
-                        Tab(
-                          height: 72,
-                          child: BlocBuilder<PrayerBloc, PrayerState>(
-                            builder: (context, state) {
-                              final count = state is PrayerLoaded
-                                  ? state.answeredPrayersCount
-                                  : 0;
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.check_circle_outline,
-                                        size: 22,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'prayer.prayers'.tr(),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
+                                        if (count > 0)
+                                          Positioned(
+                                            right: -8,
+                                            top: -4,
+                                            child: _buildCountBadge(
+                                              count,
+                                              Colors.green.shade200,
+                                            ),
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.fade,
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                              // Tab 3: Thanksgivings with count badge
+                              Tab(
+                                height: 72,
+                                child: BlocBuilder<ThanksgivingBloc,
+                                    ThanksgivingState>(
+                                  builder: (context, state) {
+                                    final count = state is ThanksgivingLoaded
+                                        ? state.thanksgivings.length
+                                        : 0;
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Text(
+                                              '☺️',
+                                              style: TextStyle(fontSize: 22),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'thanksgiving.thanksgivings'
+                                                    .tr(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'prayer.answered_prayers'.tr(),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(fontSize: 13),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.fade,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (count > 0)
-                                    Positioned(
-                                      right: -8,
-                                      top: -4,
-                                      child: _buildCountBadge(
-                                        count,
-                                        Colors.green.shade200,
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        // Tab 3: Thanksgivings with count badge
-                        Tab(
-                          height: 72,
-                          child:
-                              BlocBuilder<ThanksgivingBloc, ThanksgivingState>(
-                            builder: (context, state) {
-                              final count = state is ThanksgivingLoaded
-                                  ? state.thanksgivings.length
-                                  : 0;
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text(
-                                        '☺️',
-                                        style: TextStyle(fontSize: 22),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'thanksgiving.thanksgivings'.tr(),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
+                                        if (count > 0)
+                                          Positioned(
+                                            right: -8,
+                                            top: -4,
+                                            child: _buildCountBadge(
+                                              count,
+                                              Colors.pink.shade200,
+                                            ),
                                           ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                              // Tab 4: Testimonies with count badge
+                              Tab(
+                                height: 72,
+                                child:
+                                    BlocBuilder<TestimonyBloc, TestimonyState>(
+                                  builder: (context, state) {
+                                    final count = state is TestimonyLoaded
+                                        ? state.testimonies.length
+                                        : 0;
+                                    return Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Text(
+                                              '✨',
+                                              style: TextStyle(fontSize: 22),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'testimony.testimonies'.tr(),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (count > 0)
-                                    Positioned(
-                                      right: -8,
-                                      top: -4,
-                                      child: _buildCountBadge(
-                                        count,
-                                        Colors.pink.shade200,
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        // Tab 4: Testimonies with count badge
-                        Tab(
-                          height: 72,
-                          child: BlocBuilder<TestimonyBloc, TestimonyState>(
-                            builder: (context, state) {
-                              final count = state is TestimonyLoaded
-                                  ? state.testimonies.length
-                                  : 0;
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text(
-                                        '✨',
-                                        style: TextStyle(fontSize: 22),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'testimony.testimonies'.tr(),
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
+                                        if (count > 0)
+                                          Positioned(
+                                            right: -8,
+                                            top: -4,
+                                            child: _buildCountBadge(
+                                              count,
+                                              Colors.purple.shade200,
+                                            ),
                                           ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (count > 0)
-                                    Positioned(
-                                      right: -8,
-                                      top: -4,
-                                      child: _buildCountBadge(
-                                        count,
-                                        Colors.purple.shade200,
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            // El contenido expandido
-            Expanded(
-              // A tap on empty space closes the search; scroll drags and taps
-              // on cards win the gesture arena, so they do not.
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _search.close,
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    // Tab 1: Active Prayers
-                    BlocBuilder<PrayerBloc, PrayerState>(
-                      builder: (context, state) {
-                        if (state is PrayerLoading) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        if (state is PrayerError) {
-                          return _buildErrorState(context, state.message, () {
-                            context.read<PrayerBloc>().add(RefreshPrayers());
-                          });
-                        }
-                        if (state is PrayerLoaded) {
-                          return _buildActivePrayersTab(context, state);
-                        }
-                        return const Center(child: CircularProgressIndicator());
-                      },
+                // El contenido expandido
+                Expanded(
+                  // A tap on empty space closes the search; scroll drags and taps
+                  // on cards win the gesture arena, so they do not.
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _search.close,
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        // Tab 1: Active Prayers
+                        BlocBuilder<PrayerBloc, PrayerState>(
+                          builder: (context, state) {
+                            if (state is PrayerLoading) {
+                              return const Center(
+                                  child: CircularProgressIndicator());
+                            }
+                            if (state is PrayerError) {
+                              return _buildErrorState(context, state.message,
+                                  () {
+                                context
+                                    .read<PrayerBloc>()
+                                    .add(RefreshPrayers());
+                              });
+                            }
+                            if (state is PrayerLoaded) {
+                              return _buildActivePrayersTab(context, state);
+                            }
+                            return const Center(
+                                child: CircularProgressIndicator());
+                          },
+                        ),
+                        // Tab 2: Answered Prayers
+                        BlocBuilder<PrayerBloc, PrayerState>(
+                          builder: (context, state) {
+                            if (state is PrayerLoading) {
+                              return const Center(
+                                  child: CircularProgressIndicator());
+                            }
+                            if (state is PrayerError) {
+                              return _buildErrorState(context, state.message,
+                                  () {
+                                context
+                                    .read<PrayerBloc>()
+                                    .add(RefreshPrayers());
+                              });
+                            }
+                            if (state is PrayerLoaded) {
+                              return _buildAnsweredPrayersTab(context, state);
+                            }
+                            return const Center(
+                                child: CircularProgressIndicator());
+                          },
+                        ),
+                        // Tab 3: Thanksgivings
+                        BlocBuilder<ThanksgivingBloc, ThanksgivingState>(
+                          builder: (context, state) {
+                            if (state is ThanksgivingLoading) {
+                              return const Center(
+                                  child: CircularProgressIndicator());
+                            }
+                            if (state is ThanksgivingError) {
+                              return _buildErrorState(context, state.message,
+                                  () {
+                                context.read<ThanksgivingBloc>().add(
+                                      RefreshThanksgivings(),
+                                    );
+                              });
+                            }
+                            if (state is ThanksgivingLoaded) {
+                              return _buildThanksgivingsTab(context, state);
+                            }
+                            return const Center(
+                                child: CircularProgressIndicator());
+                          },
+                        ),
+                        // Tab 4: Testimonies
+                        BlocBuilder<TestimonyBloc, TestimonyState>(
+                          builder: (context, state) {
+                            if (state is TestimonyLoading) {
+                              return const Center(
+                                  child: CircularProgressIndicator());
+                            }
+                            if (state is TestimonyError) {
+                              return _buildErrorState(context, state.message,
+                                  () {
+                                context.read<TestimonyBloc>().add(
+                                      RefreshTestimonies(),
+                                    );
+                              });
+                            }
+                            if (state is TestimonyLoaded) {
+                              return _buildTestimoniesTab(context, state);
+                            }
+                            return const Center(
+                                child: CircularProgressIndicator());
+                          },
+                        ),
+                      ],
                     ),
-                    // Tab 2: Answered Prayers
-                    BlocBuilder<PrayerBloc, PrayerState>(
-                      builder: (context, state) {
-                        if (state is PrayerLoading) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        if (state is PrayerError) {
-                          return _buildErrorState(context, state.message, () {
-                            context.read<PrayerBloc>().add(RefreshPrayers());
-                          });
-                        }
-                        if (state is PrayerLoaded) {
-                          return _buildAnsweredPrayersTab(context, state);
-                        }
-                        return const Center(child: CircularProgressIndicator());
-                      },
-                    ),
-                    // Tab 3: Thanksgivings
-                    BlocBuilder<ThanksgivingBloc, ThanksgivingState>(
-                      builder: (context, state) {
-                        if (state is ThanksgivingLoading) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        if (state is ThanksgivingError) {
-                          return _buildErrorState(context, state.message, () {
-                            context.read<ThanksgivingBloc>().add(
-                                  RefreshThanksgivings(),
-                                );
-                          });
-                        }
-                        if (state is ThanksgivingLoaded) {
-                          return _buildThanksgivingsTab(context, state);
-                        }
-                        return const Center(child: CircularProgressIndicator());
-                      },
-                    ),
-                    // Tab 4: Testimonies
-                    BlocBuilder<TestimonyBloc, TestimonyState>(
-                      builder: (context, state) {
-                        if (state is TestimonyLoading) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        if (state is TestimonyError) {
-                          return _buildErrorState(context, state.message, () {
-                            context.read<TestimonyBloc>().add(
-                                  RefreshTestimonies(),
-                                );
-                          });
-                        }
-                        if (state is TestimonyLoaded) {
-                          return _buildTestimoniesTab(context, state);
-                        }
-                        return const Center(child: CircularProgressIndicator());
-                      },
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
         floatingActionButton: AnimatedFabWithText(
           onPressed: _showAddPrayerOrThanksgivingChoice,
