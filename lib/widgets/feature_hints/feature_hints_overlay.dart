@@ -47,7 +47,13 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onShown());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.selection.hints.isEmpty) {
+        _close('empty');
+      } else {
+        widget.onShown();
+      }
+    });
   }
 
   @override
@@ -64,10 +70,9 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
       return;
     }
     _closing = true;
-    debugPrint(
-      'FeatureHints: action=$action on page ${_page + 1}/'
-      '${widget.selection.hints.length}, closing overlay',
-    );
+    final total = widget.selection.hints.length;
+    final position = total == 0 ? 'no pages' : 'page ${_page + 1}/$total';
+    debugPrint('FeatureHints: action=$action on $position, closing overlay');
     widget.onClose();
   }
 
@@ -113,6 +118,7 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
     final theme = Theme.of(context);
     final palette = FeatureHintsPalette.of(theme.colorScheme);
     final hints = widget.selection.hints;
+    if (hints.isEmpty) return const SizedBox.shrink();
     final caption = resolveFeatureHintCaption(
       hints[_page].captions,
       Localizations.localeOf(context).languageCode,

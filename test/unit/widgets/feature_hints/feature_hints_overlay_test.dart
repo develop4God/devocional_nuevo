@@ -308,6 +308,20 @@ void main() {
     expect(closeCalls, 1);
   });
 
+  testWidgets('an empty hint list renders nothing and closes without error', (
+    tester,
+  ) async {
+    await pumpOverlay(
+      tester,
+      const FeatureHintSelection(releaseId: '1.19.0', hints: []),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(primary, findsNothing);
+    expect(shownCalls, 0);
+    expect(closeCalls, 1);
+  });
+
   testWidgets('falls back to English and shows no caption when missing', (
     tester,
   ) async {

@@ -161,6 +161,20 @@ void main() {
     expect(service.dismissCalls, 1);
   });
 
+  testWidgets('a release with no hints closes at once without recording launch',
+      (tester) async {
+    final service = FakeFeatureHintsService(
+      const FeatureHintSelection(releaseId: '1.19.0', hints: []),
+    );
+    await pumpGate(tester, service);
+
+    expect(tester.takeException(), isNull);
+    expect(overlay, findsNothing);
+    expect(service.dismissCalls, 1);
+    expect(service.recordLaunchCalls, 0);
+    expect(find.text('home page').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('disposing the gate before a selection arrives is safe', (
     tester,
   ) async {

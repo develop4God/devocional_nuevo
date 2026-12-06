@@ -223,6 +223,58 @@ void main() {
     });
   });
 
+  group('injected prefsFactory', () {
+    FeatureHintsRepository build(
+            Future<SharedPreferences> Function() factory) =>
+        FeatureHintsRepository(
+          httpClient: http0,
+          cacheManager: cache,
+          networkTimeout: const Duration(milliseconds: 50),
+          prefsFactory: factory,
+        );
+
+    test('writes the index cache through the injected factory', () async {
+      SharedPreferences.setMockInitialValues({});
+      final injected = await SharedPreferences.getInstance();
+      stubIndex(() async => _utf8(indexBody));
+      // The factory hands out the prefs instance; the default must not be used.
+      var calls = 0;
+      final repo = build(() async {
+        calls++;
+        return injected;
+      });
+
+      await repo.fetchReleases();
+
+      expect(calls, greaterThan(0));
+      expect(injected.getString('feature_hints_index_cache'), indexBody);
+    });
+
+    test('offline falls back to the cache held by the injected prefs',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final injected = await SharedPreferences.getInstance();
+      await injected.setString('feature_hints_index_cache', indexBody);
+      stubIndex(() async => throw const io.SocketException('offline'));
+
+      final releases = await build(() async => injected).fetchReleases();
+
+      expect(releases.map((r) => r.id), ['1.19.0']);
+    });
+
+    test('a throwing factory yields no releases and never hits the network',
+        () async {
+      stubIndex(() async => _utf8(indexBody));
+
+      final releases =
+          await build(() async => throw Exception('prefs unavailable'))
+              .fetchReleases();
+
+      expect(releases, isEmpty);
+      verifyNever(() => http0.get(any()));
+    });
+  });
+
   group('fetchReleases / selectFeatureHintRelease', () {
     test('fetchReleases lists every release', () async {
       stubIndex(() async => _utf8(indexBody));

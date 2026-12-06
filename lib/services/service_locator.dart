@@ -230,6 +230,7 @@ Future<void> setupServiceLocator() async {
     () => FeatureHintsRepository(
       httpClient: locator.get<http.Client>(),
       cacheManager: locator.get<BaseCacheManager>(),
+      prefsFactory: () async => locator.get<SharedPreferences>(),
     ),
   );
   locator.registerLazySingleton<IFeatureHintsStore>(

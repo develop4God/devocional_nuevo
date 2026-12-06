@@ -25,11 +25,14 @@ class FeatureHintsRepository implements IFeatureHintsRepository {
   /// per app session without leaking between tests.
   bool _indexFetchedThisSession = false;
 
+  final Future<SharedPreferences> Function() _prefsFactory;
+
   FeatureHintsRepository({
     required this.httpClient,
     required this.cacheManager,
     this.networkTimeout = const Duration(seconds: 10),
-  });
+    Future<SharedPreferences> Function()? prefsFactory,
+  }) : _prefsFactory = prefsFactory ?? SharedPreferences.getInstance;
 
   @override
   Future<FeatureHintRelease?> fetchRelease(int installedVersionCode) async {
@@ -48,7 +51,7 @@ class FeatureHintsRepository implements IFeatureHintsRepository {
   }
 
   Future<List<FeatureHintRelease>> _fetchReleases() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _prefsFactory();
     final cached = prefs.getString(_indexCacheKey);
     if (_indexFetchedThisSession && cached != null) {
       return parseFeatureHintIndex(cached);
