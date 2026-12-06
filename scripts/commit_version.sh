@@ -78,6 +78,12 @@ print_info() {
     echo -e "${BLUE}ℹ️  $1${NC}"
 }
 
+# A usable message is at least 5 characters and not a leftover [y/n] answer.
+is_valid_message() {
+    local trimmed="${1//[[:space:]]/}"
+    [[ ${#trimmed} -ge 5 ]]
+}
+
 # 1. Check if we're in a git repository
 if ! git rev-parse --git-dir > /dev/null 2>&1; then
     print_error "Not a git repository"
@@ -230,20 +236,20 @@ else
         echo ""
     fi
     COMMIT_MESSAGE=""
-    while [[ -z "${COMMIT_MESSAGE//[[:space:]]/}" ]]; do
+    while ! is_valid_message "$COMMIT_MESSAGE"; do
         # shellcheck disable=SC2162
         read -p "Commit/tag message (required): " COMMIT_MESSAGE || {
             print_error "No message provided"
             exit 1
         }
-        if [[ -z "${COMMIT_MESSAGE//[[:space:]]/}" ]]; then
-            print_error "Message cannot be empty"
+        if ! is_valid_message "$COMMIT_MESSAGE"; then
+            print_error "Message must be at least 5 characters (not just y/n)"
         fi
     done
 fi
 
-if [[ -z "${COMMIT_MESSAGE//[[:space:]]/}" ]]; then
-    print_error "Message cannot be empty"
+if ! is_valid_message "$COMMIT_MESSAGE"; then
+    print_error "Message must be at least 5 characters (not just y/n)"
     exit 1
 fi
 
@@ -255,7 +261,7 @@ echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "Preview:"
 echo "  Version:  ${CURRENT_VERSION_NAME}+${CURRENT_BUILD_NUMBER} → ${GREEN}${NEW_FULL_VERSION}${NC}"
-echo "  Commit:   \"${FULL_COMMIT_MESSAGE}\""
+echo "  Commit:   \"${FULL_COMMIT_MESSAGE}\" (body: en-US release notes)"
 echo "  Tag:      v${NEW_FULL_VERSION} (annotated: same message + en-US release notes)"
 echo "  Push to:  origin/${CURRENT_BRANCH}"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -283,7 +289,11 @@ print_info "Adding changes to git..."
 git add pubspec.yaml
 
 print_info "Creating commit..."
-git commit -m "$FULL_COMMIT_MESSAGE"
+COMMIT_ARGS=(-m "$FULL_COMMIT_MESSAGE")
+if [[ -n "$RELEASE_NOTES_EN" ]]; then
+    COMMIT_ARGS+=(-m "$RELEASE_NOTES_EN")
+fi
+git commit "${COMMIT_ARGS[@]}"
 
 print_info "Creating annotated tag..."
 TAG_ARGS=(-a "v$NEW_FULL_VERSION" -m "$FULL_COMMIT_MESSAGE")
