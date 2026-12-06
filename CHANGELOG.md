@@ -12,6 +12,11 @@ Regenerate with `git-cliff -o CHANGELOG.md` before tagging a release.
 ### 🚀 Features
 
 - *(share)* Share devotionals as text or as a 4:5 image card ([#367](https://github.com/develop4God/devocional_nuevo/issues/367))
+- *(prayers)* Search on prayers, thanksgivings and testimonies (shared with Bible reader) ([#366](https://github.com/develop4God/devocional_nuevo/issues/366))
+
+### 💼 Other
+
+- *(deps)* Bump the npm_and_yarn group across 2 directories with 2 updates ([#368](https://github.com/develop4God/devocional_nuevo/issues/368))
 ## [1.18.0+166] - 2026-11-18
 
 ### 🚀 Features
