@@ -522,8 +522,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       await localizationProvider.initialize();
       if (!mounted) return false;
 
-      // Before onboarding can complete: tells fresh installs apart from
-      // existing users for the "What's new" card. Never throws.
+      // Classifies fresh installs vs updating users for the "What's new"
+      // card on the first run of this build. Never throws.
       await getService<IFeatureHintsService>().prepareBaseline();
 
       return await getService<OnboardingService>().shouldShowOnboarding();

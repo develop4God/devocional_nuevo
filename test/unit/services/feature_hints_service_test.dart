@@ -70,7 +70,7 @@ void main() {
   setUpAll(() => registerFallbackValue(_release));
 
   late MockFeatureHintsRepository repository;
-  late bool onboarded;
+  late bool existingInstall;
   late FakeFeatureHintsStore store;
   int? installed;
 
@@ -80,14 +80,14 @@ void main() {
       FeatureHintsService(
         repository: repository,
         store: store,
-        isOnboardingComplete: () async => onboarded,
+        isExistingInstall: () async => existingInstall,
         installedVersionCode: () async => installed,
         config: config,
       );
 
   setUp(() {
     repository = MockFeatureHintsRepository();
-    onboarded = true;
+    existingInstall = true;
     store = FakeFeatureHintsStore();
     installed = 167;
     when(() => repository.fetchRelease(any()))
@@ -118,7 +118,7 @@ void main() {
     verify(() => repository.fetchRelease(167)).called(1);
   });
 
-  test('existing user (onboarded before first run) + release 167 => shown',
+  test('existing user (updated install at first run) + release 167 => shown',
       () async {
     final service = newSession();
     await service.load();
@@ -128,7 +128,7 @@ void main() {
   });
 
   test('fresh install at 167 => hidden for 167', () async {
-    onboarded = false;
+    existingInstall = false;
 
     final service = newSession();
     await service.load();
@@ -139,7 +139,7 @@ void main() {
   });
 
   test('fresh install at 167 => shown for a later release 168', () async {
-    onboarded = false;
+    existingInstall = false;
     await newSession().prepareBaseline();
 
     installed = 168;
@@ -157,11 +157,11 @@ void main() {
   });
 
   test('baseline is written once and never recomputed', () async {
-    onboarded = false;
+    existingInstall = false;
     await newSession().prepareBaseline();
 
-    // Onboarding completes, then the page loads in a later run.
-    onboarded = true;
+    // The signal flips, then the page loads in a later run.
+    existingInstall = true;
     final service = newSession();
     await service.prepareBaseline();
     await service.load();
@@ -173,10 +173,10 @@ void main() {
 
   test('prepareBaseline at startup is reused by load in the same run',
       () async {
-    onboarded = false;
+    existingInstall = false;
     final service = newSession();
     await service.prepareBaseline();
-    onboarded = true; // onboarding finished before the page loaded
+    existingInstall = true; // later signal change must not matter
     await service.load();
 
     expect(store.baseline, 167);
@@ -194,11 +194,11 @@ void main() {
     verifyNever(() => repository.fetchRelease(any()));
   });
 
-  test('onboarding check failure => hidden, nothing written', () async {
+  test('install-origin check failure => hidden, nothing written', () async {
     final service = FeatureHintsService(
       repository: repository,
       store: store,
-      isOnboardingComplete: () async => throw StateError('prefs'),
+      isExistingInstall: () async => throw StateError('prefs'),
       installedVersionCode: () async => installed,
       config: const FeatureHintsConfig(),
     );

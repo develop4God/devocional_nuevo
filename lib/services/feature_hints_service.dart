@@ -9,13 +9,13 @@ import 'package:flutter/foundation.dart';
 /// until dismissed or shown on [FeatureHintsConfig.maxLaunches] launches.
 ///
 /// Only releases newer than the user's stored baseline are shown. The
-/// baseline is persisted once: 0 when onboarding was already complete on the
-/// first run (an existing user updating), else the installed versionCode (a
+/// baseline is persisted once: 0 when the app was already installed before
+/// this build (an existing user updating), else the installed versionCode (a
 /// fresh install, which must not see "What's new" for what it installed).
 class FeatureHintsService implements IFeatureHintsService {
   final IFeatureHintsRepository _repository;
   final IFeatureHintsStore _store;
-  final Future<bool> Function() _isOnboardingComplete;
+  final Future<bool> Function() _isExistingInstall;
   final Future<int?> Function() _installedVersionCode;
   final FeatureHintsConfig _config;
 
@@ -27,12 +27,12 @@ class FeatureHintsService implements IFeatureHintsService {
   FeatureHintsService({
     required IFeatureHintsRepository repository,
     required IFeatureHintsStore store,
-    required Future<bool> Function() isOnboardingComplete,
+    required Future<bool> Function() isExistingInstall,
     required Future<int?> Function() installedVersionCode,
     required FeatureHintsConfig config,
   })  : _repository = repository,
         _store = store,
-        _isOnboardingComplete = isOnboardingComplete,
+        _isExistingInstall = isExistingInstall,
         _installedVersionCode = installedVersionCode,
         _config = config;
 
@@ -52,7 +52,7 @@ class FeatureHintsService implements IFeatureHintsService {
       if (stored != null) return stored;
       final versionCode = await _installedVersionCode();
       if (versionCode == null) return null;
-      final baseline = await _isOnboardingComplete() ? 0 : versionCode;
+      final baseline = await _isExistingInstall() ? 0 : versionCode;
       await _store.writeBaselineVersionCode(baseline);
       debugPrint('FeatureHints: baseline versionCode set to $baseline');
       return baseline;

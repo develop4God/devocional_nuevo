@@ -837,6 +837,23 @@ void main() {
           reason: 'existing users are classified by the stored baseline');
     });
 
+    test(
+        'Feature hints service is wired to the install-origin signal, not '
+        'onboarding or reading volume', () async {
+      final locator =
+          await File('lib/services/service_locator.dart').readAsString();
+      final start =
+          locator.indexOf('registerLazySingleton<IFeatureHintsService>(');
+      expect(start, isNonNegative);
+      final registration = locator.substring(start, start + 500);
+      expect(
+        registration.contains('isExistingInstall: readIsExistingInstall'),
+        isTrue,
+      );
+      expect(registration.contains('OnboardingService'), isFalse);
+      expect(registration.contains('isOnboardingComplete'), isFalse);
+    });
+
     test('Feature hints gate and devotional page never construct the service',
         () async {
       final gate = await File(

@@ -75,6 +75,7 @@ import 'package:devocional_nuevo/services/update_preferences.dart';
 import 'package:devocional_nuevo/services/update_service.dart';
 import 'package:devocional_nuevo/services/user_profile_store.dart';
 import 'package:devocional_nuevo/services/user_recency_service.dart';
+import 'package:devocional_nuevo/utils/install_origin.dart';
 import 'package:devocional_nuevo/utils/installed_version_code.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
@@ -240,8 +241,7 @@ Future<void> setupServiceLocator() async {
     () => FeatureHintsService(
       repository: locator.get<IFeatureHintsRepository>(),
       store: locator.get<IFeatureHintsStore>(),
-      isOnboardingComplete: () =>
-          locator.get<OnboardingService>().isOnboardingComplete(),
+      isExistingInstall: readIsExistingInstall,
       installedVersionCode: readInstalledVersionCode,
       config: locator.get<FeatureHintsConfig>(),
     ),

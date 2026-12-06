@@ -7,9 +7,9 @@ abstract class IFeatureHintsService {
   /// The release to show now, or null when the card must stay hidden.
   ValueListenable<FeatureHintSelection?> get selection;
 
-  /// Persists the user's baseline versionCode on the first ever run. Must run
-  /// at startup, before onboarding can complete, so fresh installs are told
-  /// apart from existing users. Idempotent; never throws.
+  /// Persists the user's baseline versionCode on the first ever run. Run at
+  /// startup so the first run of a build is classified (updated vs fresh
+  /// install). Idempotent; never throws.
   Future<void> prepareBaseline();
 
   /// Decides once per session. Never throws; any failure keeps it hidden.
