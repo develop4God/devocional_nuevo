@@ -61,7 +61,10 @@ void main() {
         'share_as_image.json',
         'search_all_tabs.json',
       ]);
-      expect(releases.single.hints.first.captions['ja'], 'デボーションを共有');
+      final fixtureCaption = (jsonDecode(_fixture('index.json'))['releases'][0]
+              ['hints'][0]['caption'] as Map)
+          .cast<String, dynamic>();
+      expect(releases.single.hints.first.captions['ja'], fixtureCaption['ja']);
       verify(
         () => client.get(Uri.parse(Constants.getFeatureHintsIndexUrl())),
       ).called(1);

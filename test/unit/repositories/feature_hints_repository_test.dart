@@ -45,6 +45,14 @@ http.Response _utf8(String body) => http.Response.bytes(utf8.encode(body), 200);
 String _fixture(String path) =>
     io.File('test/fixtures/feature_hints/$path').readAsStringSync();
 
+/// Caption map of hint [index] of the 1.19.0 release, read straight from the
+/// fixture so the tests follow caption edits made in the assets repo.
+Map<String, dynamic> _fixtureCaption(int index) {
+  final release =
+      (jsonDecode(_fixture('index.json'))['releases'] as List).first;
+  return (release['hints'][index]['caption'] as Map).cast<String, dynamic>();
+}
+
 void main() {
   setUpAll(() => registerFallbackValue(Uri()));
 
@@ -83,11 +91,12 @@ void main() {
         'share_as_image.json',
         'search_all_tabs.json',
       ]);
-      expect(release.hints.first.captions['en'], 'Share devotional');
+      final first = _fixtureCaption(0);
+      expect(release.hints.first.captions['en'], first['en']);
       expect(release.hints.first.captions, hasLength(10));
       // Non-Latin captions survive the network decode and the prefs cache.
-      expect(release.hints.first.captions['ar'], 'مشاركة التأمل');
-      expect(release.hints.first.captions['ja'], 'デボーションを共有');
+      expect(release.hints.first.captions['ar'], first['ar']);
+      expect(release.hints.first.captions['ja'], first['ja']);
       final prefs = await SharedPreferences.getInstance();
       expect(
         parseFeatureHintIndex(prefs.getString('feature_hints_index_cache')!)
@@ -95,12 +104,9 @@ void main() {
             .hints
             .first
             .captions['hi'],
-        'भक्ति साझा करें',
+        first['hi'],
       );
-      expect(
-        release.hints.last.captions['es'],
-        'Busca en tus oraciones, agradecimientos y testimonios',
-      );
+      expect(release.hints.last.captions['es'], _fixtureCaption(1)['es']);
     });
 
     test('404 => none', () async {
@@ -252,8 +258,10 @@ void main() {
     test('parseFeatureHintIndex parses the fixture', () {
       final releases = parseFeatureHintIndex(indexBody);
       expect(releases.single.id, '1.19.0');
-      expect(releases.single.hints.first.captions['fil'],
-          'Ibahagi ang debosyonal');
+      expect(
+        releases.single.hints.first.captions['fil'],
+        _fixtureCaption(0)['fil'],
+      );
     });
 
     test('parseFeatureHintIndex throws FormatException when malformed', () {

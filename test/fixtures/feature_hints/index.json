@@ -7,31 +7,31 @@
         {
           "lottie": "share_as_image.json",
           "caption": {
-            "es": "Compartir devocional",
-            "en": "Share devotional",
-            "pt": "Compartilhar devocional",
-            "fr": "Partager la méditation",
-            "de": "Andacht teilen",
-            "ja": "デボーションを共有",
-            "zh": "分享灵修",
-            "hi": "भक्ति साझा करें",
-            "ar": "مشاركة التأمل",
-            "fil": "Ibahagi ang debosyonal"
+            "es": "Ahora puedes compartir el devocional junto con la imagen diaria. También puedes guardar la imagen con el versículo.",
+            "en": "You can now share the devotional along with the daily image. You can also save the image with the verse.",
+            "pt": "Agora você pode compartilhar o devocional junto com a imagem diária. Você também pode salvar a imagem com o versículo.",
+            "fr": "Vous pouvez désormais partager la méditation avec l'image du jour. Vous pouvez aussi enregistrer l'image avec le verset.",
+            "de": "Du kannst die Andacht jetzt zusammen mit dem Tagesbild teilen. Du kannst das Bild auch mit dem Vers speichern.",
+            "ja": "デボーションを毎日の画像と一緒に共有できるようになりました。聖句入りの画像を保存することもできます。",
+            "zh": "现在你可以将灵修与每日图片一起分享，也可以保存带有经文的图片。",
+            "hi": "अब आप भक्ति को दैनिक चित्र के साथ साझा कर सकते हैं। आप वचन वाला चित्र सहेज भी सकते हैं।",
+            "ar": "يمكنك الآن مشاركة التأمل مع صورة اليوم. ويمكنك أيضًا حفظ الصورة مع الآية.",
+            "fil": "Maaari mo nang ibahagi ang debosyonal kasama ang larawan sa araw-araw. Maaari mo ring i-save ang larawan kasama ang talata."
           }
         },
         {
           "lottie": "search_all_tabs.json",
           "caption": {
-            "es": "Busca en tus oraciones, agradecimientos y testimonios",
-            "en": "Search your prayers, thanksgivings and testimonies",
-            "pt": "Pesquise suas orações, agradecimentos e testemunhos",
-            "fr": "Recherchez dans vos prières, actions de grâces et témoignages",
-            "de": "Durchsuche deine Gebete, Danksagungen und Zeugnisse",
-            "ja": "祈り、感謝、証しを検索できます",
-            "zh": "搜索你的祷告、感恩和见证",
-            "hi": "अपनी प्रार्थनाएँ, धन्यवाद और गवाहियाँ खोजें",
-            "ar": "ابحث في صلواتك وشكرك وشهاداتك",
-            "fil": "Hanapin ang iyong mga panalangin, pasasalamat at patotoo"
+            "es": "Nueva búsqueda en tus oraciones, agradecimientos y testimonios.",
+            "en": "New search across your prayers, thanksgivings and testimonies.",
+            "pt": "Nova busca em suas orações, agradecimentos e testemunhos.",
+            "fr": "Nouvelle recherche dans vos prières, actions de grâces et témoignages.",
+            "de": "Neue Suche in deinen Gebeten, Danksagungen und Zeugnissen.",
+            "ja": "祈り、感謝、証しを対象にした新しい検索機能です。",
+            "zh": "全新搜索，可查找你的祷告、感恩和见证。",
+            "hi": "आपकी प्रार्थनाओं, धन्यवाद और गवाहियों में नई खोज।",
+            "ar": "بحث جديد في صلواتك وشكرك وشهاداتك.",
+            "fil": "Bagong paghahanap sa iyong mga panalangin, pasasalamat at patotoo."
           }
         }
       ]

@@ -203,7 +203,10 @@ void main() {
     expect(widget.caption, '');
     final size = tester.view.physicalSize / tester.view.devicePixelRatio;
     expect(widget.height, const FeatureHintsConfig().animationHeightFor(size));
-    expect(find.text('Share devotional'), findsOneWidget);
+    expect(
+      find.text(_fixtureReleases.single.hints.first.captions['en']!),
+      findsOneWidget,
+    );
     verify(
       () => source.fetchAnimation('1.19.0', 'share_as_image.json'),
     ).called(1);
@@ -211,7 +214,10 @@ void main() {
 
   testWidgets('caption follows the app language', (tester) async {
     await pump(tester, build: 167, locale: const Locale('es'));
-    expect(find.text('Compartir devocional'), findsOneWidget);
+    expect(
+      find.text(_fixtureReleases.single.hints.first.captions['es']!),
+      findsOneWidget,
+    );
   });
 
   testWidgets('all releases toggle allows any release of the index', (
