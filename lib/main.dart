@@ -31,6 +31,7 @@ import 'package:devocional_nuevo/repositories/encounter_repository.dart';
 import 'package:devocional_nuevo/repositories/i_supporter_profile_repository.dart';
 import 'package:devocional_nuevo/repositories/i_bible_notes_repository.dart';
 import 'package:devocional_nuevo/repositories/i_notes_repository.dart';
+import 'package:devocional_nuevo/services/i_feature_hints_service.dart';
 import 'package:devocional_nuevo/services/deep_link_handler.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
 import 'package:devocional_nuevo/services/discovery_favorites_service.dart';
@@ -520,6 +521,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       );
       await localizationProvider.initialize();
       if (!mounted) return false;
+
+      // Classifies fresh installs vs updating users for the "What's new"
+      // card on the first run of this build. Never throws.
+      await getService<IFeatureHintsService>().prepareBaseline();
 
       return await getService<OnboardingService>().shouldShowOnboarding();
     } catch (e) {

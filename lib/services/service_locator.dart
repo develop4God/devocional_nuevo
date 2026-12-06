@@ -10,6 +10,8 @@ import 'package:devocional_nuevo/repositories/bible_notes_repository.dart';
 import 'package:devocional_nuevo/repositories/discovery_repository.dart';
 import 'package:devocional_nuevo/repositories/encounter_repository.dart';
 import 'package:devocional_nuevo/repositories/devotional_image_repository.dart';
+import 'package:devocional_nuevo/repositories/feature_hints_repository.dart';
+import 'package:devocional_nuevo/repositories/i_feature_hints_repository.dart';
 import 'package:devocional_nuevo/repositories/bible_version_repository.dart';
 import 'package:devocional_nuevo/repositories/i_bible_notes_repository.dart';
 import 'package:devocional_nuevo/repositories/i_bible_version_repository.dart';
@@ -34,6 +36,11 @@ import 'package:devocional_nuevo/services/backup/google_drive_backup_service.dar
 import 'package:devocional_nuevo/services/backup/i_backup_settings_service.dart';
 import 'package:devocional_nuevo/services/backup/backup_settings_service.dart';
 import 'package:devocional_nuevo/services/device_locale_provider.dart';
+import 'package:devocional_nuevo/services/feature_hints_config.dart';
+import 'package:devocional_nuevo/services/feature_hints_service.dart';
+import 'package:devocional_nuevo/services/feature_hints_store.dart';
+import 'package:devocional_nuevo/services/i_feature_hints_service.dart';
+import 'package:devocional_nuevo/services/i_feature_hints_store.dart';
 import 'package:devocional_nuevo/services/i_connectivity_service.dart';
 import 'package:devocional_nuevo/services/i_encounter_progress_service.dart';
 import 'package:devocional_nuevo/services/backup/i_google_drive_auth_service.dart';
@@ -68,6 +75,8 @@ import 'package:devocional_nuevo/services/update_preferences.dart';
 import 'package:devocional_nuevo/services/update_service.dart';
 import 'package:devocional_nuevo/services/user_profile_store.dart';
 import 'package:devocional_nuevo/services/user_recency_service.dart';
+import 'package:devocional_nuevo/utils/install_origin.dart';
+import 'package:devocional_nuevo/utils/installed_version_code.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -210,6 +219,32 @@ Future<void> setupServiceLocator() async {
     () => DevotionalImageRepository(
       httpClient: locator.get<http.Client>(),
       cacheManager: locator.get<BaseCacheManager>(),
+    ),
+  );
+
+  // "What's new" feature hints card (via interfaces — DIP)
+  locator.registerLazySingleton<FeatureHintsConfig>(
+    () => const FeatureHintsConfig(),
+  );
+  locator.registerLazySingleton<IFeatureHintsRepository>(
+    () => FeatureHintsRepository(
+      httpClient: locator.get<http.Client>(),
+      cacheManager: locator.get<BaseCacheManager>(),
+      prefsFactory: () async => locator.get<SharedPreferences>(),
+    ),
+  );
+  locator.registerLazySingleton<IFeatureHintsStore>(
+    () => FeatureHintsStore(
+      prefsFactory: () async => locator.get<SharedPreferences>(),
+    ),
+  );
+  locator.registerLazySingleton<IFeatureHintsService>(
+    () => FeatureHintsService(
+      repository: locator.get<IFeatureHintsRepository>(),
+      store: locator.get<IFeatureHintsStore>(),
+      isExistingInstall: readIsExistingInstall,
+      installedVersionCode: readInstalledVersionCode,
+      config: locator.get<FeatureHintsConfig>(),
     ),
   );
 

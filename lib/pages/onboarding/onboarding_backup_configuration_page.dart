@@ -1,6 +1,7 @@
 // lib/pages/onboarding/onboarding_backup_configuration_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:devocional_nuevo/widgets/step_navigation.dart';
 
 import '../../blocs/backup_bloc.dart';
 import '../../blocs/backup_event.dart';
@@ -8,7 +9,6 @@ import '../../blocs/backup_state.dart';
 import '../../blocs/onboarding/onboarding_bloc.dart';
 import '../../blocs/onboarding/onboarding_event.dart';
 import '../../blocs/onboarding/onboarding_state.dart';
-import '../../extensions/string_extensions.dart';
 import '../../widgets/backup_settings_content.dart';
 
 class OnboardingBackupConfigurationPage extends StatefulWidget {
@@ -132,29 +132,14 @@ class _OnboardingBackupConfigurationPageState
                           state is BackupLoaded && state.isAuthenticated;
                       if (!isConnected) return const SizedBox.shrink();
 
-                      return Padding(
+                      return StepNavigationNextButton(
                         padding: const EdgeInsets.fromLTRB(32, 0, 32, 24),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _isNavigating
-                                ? null
-                                : () {
-                                    _isNavigating = true;
-                                    widget.onNext();
-                                  },
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: Text(
-                              'onboarding.onboarding_next'.tr(),
-                              style: const TextStyle(fontSize: 16),
-                            ),
-                          ),
-                        ),
+                        onPressed: _isNavigating
+                            ? null
+                            : () {
+                                _isNavigating = true;
+                                widget.onNext();
+                              },
                       );
                     },
                   ),
@@ -168,54 +153,34 @@ class _OnboardingBackupConfigurationPageState
   }
 
   Widget _buildOnboardingHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      child: BlocBuilder<BackupBloc, BackupState>(
-        builder: (context, state) {
-          final isConnected = state is BackupLoaded && state.isAuthenticated;
-          final isLoading = state is BackupLoading;
+    return BlocBuilder<BackupBloc, BackupState>(
+      builder: (context, state) {
+        final isConnected = state is BackupLoaded && state.isAuthenticated;
+        final isLoading = state is BackupLoading;
 
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: TextButton(
-                  // Once connected there is nothing to go back and undo —
-                  // disable Back so the user can't re-trigger sign-in by
-                  // navigating away and back to this step.
-                  onPressed: (isLoading || isConnected || _isNavigating)
-                      ? null
-                      : widget.onBack,
-                  child: Text(
-                    'onboarding.onboarding_back'.tr(),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              if (!isConnected && !_isNavigating)
-                Flexible(
-                  child: TextButton(
-                    onPressed: isLoading
-                        ? null
-                        : () {
-                            if (!_isNavigating) {
-                              _isNavigating = true;
-                              context.read<OnboardingBloc>().add(
-                                    const SkipBackupForNow(),
-                                  );
-                              widget.onSkip();
-                            }
-                          },
-                    child: Text(
-                      'onboarding.onboarding_config_later'.tr(),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+        return StepNavigationHeader(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          // Once connected there is nothing to go back and undo —
+          // disable Back so the user can't re-trigger sign-in by
+          // navigating away and back to this step.
+          onBack: (isLoading || isConnected || _isNavigating)
+              ? null
+              : widget.onBack,
+          showSkip: !isConnected && !_isNavigating,
+          skipLabelKey: 'onboarding.onboarding_config_later',
+          onSkip: isLoading
+              ? null
+              : () {
+                  if (!_isNavigating) {
+                    _isNavigating = true;
+                    context.read<OnboardingBloc>().add(
+                          const SkipBackupForNow(),
+                        );
+                    widget.onSkip();
+                  }
+                },
+        );
+      },
     );
   }
 }

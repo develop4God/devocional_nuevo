@@ -34,7 +34,10 @@ import 'package:devocional_nuevo/providers/devocional_provider.dart';
 import 'package:devocional_nuevo/repositories/devocional_repository.dart';
 import 'package:devocional_nuevo/repositories/devotional_image_repository.dart';
 import 'package:devocional_nuevo/repositories/i_notes_repository.dart';
+import 'package:devocional_nuevo/services/i_feature_hints_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
+import 'package:devocional_nuevo/widgets/feature_hints/feature_hints_overlay.dart';
+import 'package:devocional_nuevo/models/feature_hint_models.dart';
 import 'package:devocional_nuevo/services/tts/i_tts_service.dart' as tts_iface;
 import 'package:devocional_nuevo/widgets/devocionales/app_bar_constants.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocional_header_widget.dart';
@@ -47,6 +50,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/fake_feature_hints_service.dart';
 import '../../helpers/flutter_tts_mock_helper.dart';
 import '../../helpers/test_helpers.dart';
 
@@ -145,6 +149,7 @@ Future<DevocionalProvider> _pumpDevocionalesPage(
   // download outlasts startup), and currentImageUrl then returns lateHeroUrl.
   Completer<void>? lateHero,
   String? lateHeroUrl,
+  FakeFeatureHintsService? featureHints,
 }) async {
   await registerTestServicesWithFakes();
   FlutterTtsMockHelper.setupMockFlutterTts();
@@ -179,6 +184,10 @@ Future<DevocionalProvider> _pumpDevocionalesPage(
     locator.unregister<DevotionalImageRepository>();
   }
   locator.registerSingleton<DevotionalImageRepository>(mockImageRepository);
+  locator.unregister<IFeatureHintsService>();
+  locator.registerSingleton<IFeatureHintsService>(
+    featureHints ?? FakeFeatureHintsService(null),
+  );
 
   final devocional = _buildDevocional();
   final devocionalProvider = _SeededDevocionalProvider([devocional]);
@@ -296,6 +305,77 @@ void main() {
         await _settleDevocionalesPage(tester, provider);
       },
     );
+
+    FakeFeatureHintsService selectedHints() => FakeFeatureHintsService(
+          const FeatureHintSelection(
+            releaseId: '1.19.0',
+            hints: [
+              LoadedFeatureHint(
+                source: '{"layers":[]}',
+                captions: {'en': 'Share devotional'},
+              ),
+            ],
+          ),
+        );
+
+    Future<void> letOverlayAppear(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('feature hints overlay covers the hero layout when selected', (
+      tester,
+    ) async {
+      final featureHints = selectedHints();
+      final provider = await _pumpDevocionalesPage(
+        tester,
+        heroImageUrl: 'https://example.com/hero.jpg',
+        featureHints: featureHints,
+      );
+      await letOverlayAppear(tester);
+
+      expect(find.byType(FeatureHintsOverlay), findsOneWidget);
+      expect(featureHints.recordLaunchCalls, 1);
+
+      await tester.tap(find.byKey(FeatureHintsOverlay.skipKey));
+      await letOverlayAppear(tester);
+
+      expect(find.byType(FeatureHintsOverlay), findsNothing);
+      expect(featureHints.dismissCalls, 1);
+
+      await _settleDevocionalesPage(tester, provider);
+    });
+
+    testWidgets('feature hints overlay also covers the no-hero layout', (
+      tester,
+    ) async {
+      final featureHints = selectedHints();
+      final provider = await _pumpDevocionalesPage(
+        tester,
+        heroImageUrl: null,
+        featureHints: featureHints,
+      );
+      await letOverlayAppear(tester);
+
+      expect(find.byType(FeatureHintsOverlay), findsOneWidget);
+
+      await _settleDevocionalesPage(tester, provider);
+    });
+
+    testWidgets('feature hints overlay is absent when nothing is selected', (
+      tester,
+    ) async {
+      final provider = await _pumpDevocionalesPage(
+        tester,
+        heroImageUrl: 'https://example.com/hero.jpg',
+      );
+      await letOverlayAppear(tester);
+
+      expect(find.byType(FeatureHintsOverlay), findsNothing);
+
+      await _settleDevocionalesPage(tester, provider);
+    });
 
     testWidgets(
       'hero-absent: plain CustomAppBar renders, normal header shows',

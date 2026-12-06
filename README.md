@@ -2,8 +2,8 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.0-blue.svg)](https://flutter.dev/)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Tests](https://img.shields.io/badge/Tests-206+-brightgreen.svg)](#-testing--pruebas)
-[![Coverage](https://img.shields.io/badge/Coverage-77.9%25-brightgreen.svg)](#-testing--pruebas)
+[![Tests](https://img.shields.io/badge/Tests-208+-brightgreen.svg)](#-testing--pruebas)
+[![Coverage](https://img.shields.io/badge/Coverage-78.5%25-brightgreen.svg)](#-testing--pruebas)
 [![Build](https://img.shields.io/badge/Build-Passing-brightgreen.svg)](#)
 
 ---
@@ -62,9 +62,9 @@ favorites, spiritual tracking, and intelligent review system.
 
 | Metric              | Value                        |
 |---------------------|------------------------------|
-| Source Files (lib/) | 319 Dart files               |
-| Test Files          | 353 test files               |
-| Total Tests         | 206 tests (100% passing ✅) |
+| Source Files (lib/) | 322 Dart files               |
+| Test Files          | 358 test files               |
+| Total Tests         | 208 tests (100% passing ✅) |
 | Test Coverage       | 51.9% (10,725/20,666 lines)   |
 | Supported Languages | 10 (es, en, pt, fr, ja, zh, de, hi, ar, fil) |
 | Static Analysis     | ✅ All checks passing         |
@@ -87,8 +87,8 @@ lib/
 ├── providers/  (2 files)
 ├── repositories/  (17 files)
 ├── services/  (67 files)
-├── utils/  (21 files)
-└── widgets/  (91 files)
+├── utils/  (23 files)
+└── widgets/  (92 files)
 ```
 <!-- /README-STATS:lib-tree-en -->
 
@@ -103,7 +103,7 @@ test/
 ├── integration/  (10 tests)
 ├── migration/  (2 tests)
 ├── models/  (1 tests)
-└── unit/  (330 tests)
+└── unit/  (335 tests)
 ```
 <!-- /README-STATS:test-tree-en -->
 
@@ -186,10 +186,10 @@ favoritos, tracking espiritual y sistema inteligente de reseñas.
 
 | Métrica                | Valor                              |
 |------------------------|------------------------------------|
-| Archivos Fuente (lib/) | 319 archivos Dart                  |
-| Archivos de Test       | 353 archivos                       |
-| Total de Tests         | 206 tests (100% aprobados ✅)     |
-| Cobertura de Tests     | 77.9% (18,181/23,353 líneas)        |
+| Archivos Fuente (lib/) | 322 archivos Dart                  |
+| Archivos de Test       | 358 archivos                       |
+| Total de Tests         | 208 tests (100% aprobados ✅)     |
+| Cobertura de Tests     | 78.5% (18,430/23,491 líneas)        |
 | Idiomas Soportados     | 10 (es, en, pt, fr, ja, zh, de, hi, ar, fil) |
 | Análisis Estático      | ✅ Todas las verificaciones pasando |
 
