@@ -223,6 +223,19 @@ class Constants {
     return 'https://raw.githubusercontent.com/develop4God/Devocionales-assets/refs/heads/$branch/images/devotionals/index.json';
   }
 
+  /// Resolves the URL of the "What's new" feature-hints index shown on the
+  /// devotional page.
+  static String getFeatureHintsIndexUrl() {
+    final branch = kDebugMode ? DebugFlags.debugBranchFeatureHints : 'main';
+    return 'https://raw.githubusercontent.com/develop4God/Devocionales-assets/refs/heads/$branch/images/feature_hints/devotional_releases/index.json';
+  }
+
+  /// Resolves the URL of one feature-hint animation of release [releaseId].
+  static String getFeatureHintAnimationUrl(String releaseId, String lottie) {
+    final branch = kDebugMode ? DebugFlags.debugBranchFeatureHints : 'main';
+    return 'https://raw.githubusercontent.com/develop4God/Devocionales-assets/refs/heads/$branch/images/feature_hints/devotional_releases/$releaseId/$lottie';
+  }
+
   /// Resolves a devotional hero image URL.
   ///
   /// [filename] — base name WITHOUT extension (e.g. "blue_mountains"), as

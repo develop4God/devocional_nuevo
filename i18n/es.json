@@ -1014,5 +1014,8 @@
     "ready_message": "Toca para reiniciar y disfrutar las últimas mejoras.",
     "close": "Cerrar",
     "restart_failed": "No se pudo instalar la actualización. Inténtalo más tarde."
+  },
+  "feature_hints": {
+    "title": "Novedades"
   }
 }

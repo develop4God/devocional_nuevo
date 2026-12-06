@@ -778,6 +778,80 @@ void main() {
       },
     );
 
+    // ── Feature hints ("What's new" card) DI registration ────────────────────
+
+    test(
+        'Feature hints services are registered as lazy singletons under '
+        'their interfaces', () async {
+      final locator =
+          await File('lib/services/service_locator.dart').readAsString();
+      for (final type in [
+        'FeatureHintsConfig',
+        'IFeatureHintsRepository',
+        'IFeatureHintsStore',
+        'IFeatureHintsService',
+      ]) {
+        expect(
+          locator.contains('registerLazySingleton<$type>('),
+          isTrue,
+          reason: '$type should be registered as lazy singleton',
+        );
+      }
+    });
+
+    test('Feature hints classes have no static singleton', () async {
+      for (final file in [
+        'lib/repositories/feature_hints_repository.dart',
+        'lib/services/feature_hints_store.dart',
+        'lib/services/feature_hints_service.dart',
+      ]) {
+        final source = await File(file).readAsString();
+        expect(
+          RegExp(r'static\s+\S+\??\s+_instance').hasMatch(source),
+          isFalse,
+          reason: '$file must not hold a static _instance',
+        );
+        expect(
+          RegExp(r'static\s+\S+\s+get\s+instance').hasMatch(source),
+          isFalse,
+          reason: '$file must not expose a static instance getter',
+        );
+      }
+    });
+
+    test('FeatureHintsService depends on interfaces, never constructs them',
+        () async {
+      final service =
+          await File('lib/services/feature_hints_service.dart').readAsString();
+      expect(
+        service.contains('class FeatureHintsService implements '
+            'IFeatureHintsService'),
+        isTrue,
+      );
+      expect(service.contains('final IFeatureHintsRepository _repository'),
+          isTrue);
+      expect(service.contains('final IFeatureHintsStore _store'), isTrue);
+      expect(service.contains('FeatureHintsRepository('), isFalse);
+      expect(service.contains('FeatureHintsStore('), isFalse);
+      expect(service.contains('IUserRecencyService'), isFalse,
+          reason: 'existing users are classified by the stored baseline');
+    });
+
+    test('Feature hints gate and devotional page never construct the service',
+        () async {
+      final gate = await File(
+        'lib/widgets/feature_hints/feature_hints_gate.dart',
+      ).readAsString();
+      final page =
+          await File('lib/pages/devocionales_page.dart').readAsString();
+      expect(gate.contains('FeatureHintsService('), isFalse);
+      expect(gate.contains('getService<'), isFalse,
+          reason: 'the gate receives the service by injection');
+      expect(gate.contains('final IFeatureHintsService service'), isTrue);
+      expect(page.contains('FeatureHintsService('), isFalse);
+      expect(page.contains('getService<IFeatureHintsService>()'), isTrue);
+    });
+
     // ── UpdateService DI registration ─────────────────────────────────────────
 
     test(

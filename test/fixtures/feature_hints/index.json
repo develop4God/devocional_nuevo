@@ -1,0 +1,40 @@
+{
+  "releases": [
+    {
+      "id": "1.19.0",
+      "minVersionCode": 167,
+      "hints": [
+        {
+          "lottie": "share_as_image.json",
+          "caption": {
+            "es": "Compartir devocional",
+            "en": "Share devotional",
+            "pt": "Compartilhar devocional",
+            "fr": "Partager la méditation",
+            "de": "Andacht teilen",
+            "ja": "デボーションを共有",
+            "zh": "分享灵修",
+            "hi": "भक्ति साझा करें",
+            "ar": "مشاركة التأمل",
+            "fil": "Ibahagi ang debosyonal"
+          }
+        },
+        {
+          "lottie": "search_all_tabs.json",
+          "caption": {
+            "es": "Busca en tus oraciones, agradecimientos y testimonios",
+            "en": "Search your prayers, thanksgivings and testimonies",
+            "pt": "Pesquise suas orações, agradecimentos e testemunhos",
+            "fr": "Recherchez dans vos prières, actions de grâces et témoignages",
+            "de": "Durchsuche deine Gebete, Danksagungen und Zeugnisse",
+            "ja": "祈り、感謝、証しを検索できます",
+            "zh": "搜索你的祷告、感恩和见证",
+            "hi": "अपनी प्रार्थनाएँ, धन्यवाद और गवाहियाँ खोजें",
+            "ar": "ابحث في صلواتك وشكرك وشهاداتك",
+            "fil": "Hanapin ang iyong mga panalangin, pasasalamat at patotoo"
+          }
+        }
+      ]
+    }
+  ]
+}

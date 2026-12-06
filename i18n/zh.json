@@ -1014,5 +1014,8 @@
     "ready_message": "点按即可重新启动并使用最新改进。",
     "close": "关闭",
     "restart_failed": "无法安装更新，请稍后再试。"
+  },
+  "feature_hints": {
+    "title": "新功能"
   }
 }
