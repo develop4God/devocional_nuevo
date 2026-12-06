@@ -117,7 +117,7 @@ void main() {
     final service = FakeFeatureHintsService(_selection());
     await pumpGate(tester, service);
 
-    await tester.tap(find.byKey(FeatureHintsOverlay.closeKey));
+    await tester.tap(find.byKey(FeatureHintsOverlay.skipKey));
     await advance(tester);
 
     expect(service.dismissCalls, 1);
@@ -150,7 +150,7 @@ void main() {
   testWidgets('never shows twice in one session', (tester) async {
     final service = FakeFeatureHintsService(_selection());
     await pumpGate(tester, service);
-    await tester.tap(find.byKey(FeatureHintsOverlay.closeKey));
+    await tester.tap(find.byKey(FeatureHintsOverlay.skipKey));
     await advance(tester);
 
     service.emit(_selection());

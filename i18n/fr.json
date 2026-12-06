@@ -1016,6 +1016,6 @@
     "restart_failed": "Impossible d'installer la mise à jour. Réessayez plus tard."
   },
   "feature_hints": {
-    "title": "Nouveautés"
+    "title": "Nouveautés de la mise à jour"
   }
 }

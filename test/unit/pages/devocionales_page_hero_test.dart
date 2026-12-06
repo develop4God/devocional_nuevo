@@ -338,7 +338,7 @@ void main() {
       expect(find.byType(FeatureHintsOverlay), findsOneWidget);
       expect(featureHints.recordLaunchCalls, 1);
 
-      await tester.tap(find.byKey(FeatureHintsOverlay.closeKey));
+      await tester.tap(find.byKey(FeatureHintsOverlay.skipKey));
       await letOverlayAppear(tester);
 
       expect(find.byType(FeatureHintsOverlay), findsNothing);

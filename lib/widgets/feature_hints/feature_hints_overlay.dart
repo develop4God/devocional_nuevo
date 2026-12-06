@@ -2,13 +2,17 @@ import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:devocional_nuevo/models/feature_hint_models.dart';
 import 'package:devocional_nuevo/services/feature_hints_config.dart';
 import 'package:devocional_nuevo/widgets/feature_hints/feature_hint_animation.dart';
+import 'package:devocional_nuevo/widgets/feature_hints/feature_hints_palette.dart';
+import 'package:devocional_nuevo/widgets/step_navigation.dart';
 import 'package:flutter/material.dart';
 
-/// Full-screen "What's new" page: one looping hint animation per page, its
-/// caption, page dots, a close button on top and a Next / Got it button at the
+/// Full-screen "What's new" page, laid out like the onboarding flow: Back and
+/// Skip on top, one looping hint animation per page with its caption and page
+/// dots, and a full-width Next button (Understood on the last page) at the
 /// bottom. Presentation only; [FeatureHintsGate] decides when it appears.
 class FeatureHintsOverlay extends StatefulWidget {
-  static const closeKey = Key('feature_hints_close');
+  static const backKey = Key('feature_hints_back');
+  static const skipKey = Key('feature_hints_skip');
   static const primaryKey = Key('feature_hints_primary');
 
   final FeatureHintSelection selection;
@@ -17,7 +21,7 @@ class FeatureHintsOverlay extends StatefulWidget {
   /// Called once, after the first frame was rendered.
   final VoidCallback onShown;
 
-  /// Called by the close button and by "Got it" on the last page.
+  /// Called by Skip and by Understood on the last page.
   final VoidCallback onClose;
 
   const FeatureHintsOverlay({
@@ -38,6 +42,7 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
   final PageController _controller = PageController();
   int _page = 0;
   bool _closing = false;
+  bool _animating = false;
 
   @override
   void initState() {
@@ -66,19 +71,47 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
     widget.onClose();
   }
 
+  /// `_page` only updates halfway through a page animation, so taps during
+  /// one are ignored: a quick second tap on Next must not read as "last page".
+  Future<void> _animate(Future<void> Function() move) async {
+    if (_animating) return;
+    _animating = true;
+    try {
+      await move();
+    } finally {
+      _animating = false;
+    }
+  }
+
+  void _onBack() {
+    debugPrint('FeatureHints: action=back, no dismiss');
+    _animate(
+      () => _controller.previousPage(
+        duration: _pageDuration,
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
   void _onPrimary() {
+    if (_animating) return;
     if (_isLast) {
-      _close('got_it');
+      _close('understood');
     } else {
       debugPrint('FeatureHints: action=next, no dismiss');
-      _controller.nextPage(duration: _pageDuration, curve: Curves.easeOut);
+      _animate(
+        () => _controller.nextPage(
+          duration: _pageDuration,
+          curve: Curves.easeOut,
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final palette = FeatureHintsPalette.of(theme.colorScheme);
     final hints = widget.selection.hints;
     final caption = resolveFeatureHintCaption(
       hints[_page].captions,
@@ -86,61 +119,85 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
     );
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: widget.config.maxWidthFor(MediaQuery.sizeOf(context)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [palette.backgroundTop, palette.backgroundBottom],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: widget.config.maxWidthFor(MediaQuery.sizeOf(context)),
+              ),
               child: Column(
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.auto_awesome_rounded,
-                          color: colorScheme.primary, size: 22),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'feature_hints.title'.tr(),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        key: FeatureHintsOverlay.closeKey,
-                        tooltip: 'app.close'.tr(),
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => _close('close_button'),
-                      ),
-                    ],
+                  StepNavigationHeader(
+                    showBack: _page > 0,
+                    onBack: _onBack,
+                    onSkip: () => _close('skip'),
+                    foregroundColor: palette.ink,
+                    backButtonKey: FeatureHintsOverlay.backKey,
+                    skipButtonKey: FeatureHintsOverlay.skipKey,
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                      'feature_hints.title'.tr(),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: palette.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => PageView.builder(
-                        controller: _controller,
-                        itemCount: hints.length,
-                        onPageChanged: (page) => setState(() => _page = page),
-                        itemBuilder: (context, i) => FeatureHintAnimation(
-                          source: hints[i].source,
-                          caption: '',
-                          translate: (k) => k.tr(),
-                          height: constraints.maxHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.animationCard,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              blurRadius: 22,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => PageView.builder(
+                              controller: _controller,
+                              itemCount: hints.length,
+                              onPageChanged: (page) =>
+                                  setState(() => _page = page),
+                              itemBuilder: (context, i) => FeatureHintAnimation(
+                                source: hints[i].source,
+                                caption: '',
+                                translate: (k) => k.tr(),
+                                height: constraints.maxHeight,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                   if (caption != null && caption.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                       child: Text(
                         caption,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: colorScheme.primary,
+                          color: palette.ink,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -157,24 +214,24 @@ class _FeatureHintsOverlayState extends State<FeatureHintsOverlay> {
                           width: i == _page ? 16 : 6,
                           height: 6,
                           decoration: BoxDecoration(
-                            color: i == _page
-                                ? colorScheme.primary
-                                : colorScheme.outline.withValues(alpha: 0.4),
+                            color: palette.ink.withValues(
+                              alpha: i == _page ? 1 : 0.3,
+                            ),
                             borderRadius: BorderRadius.circular(3),
                           ),
                         ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      key: FeatureHintsOverlay.primaryKey,
-                      onPressed: _onPrimary,
-                      child: Text(
-                        _isLast ? 'progress.understood'.tr() : 'app.next'.tr(),
-                      ),
-                    ),
+                  StepNavigationNextButton(
+                    buttonKey: FeatureHintsOverlay.primaryKey,
+                    labelKey: _isLast
+                        ? 'progress.understood'
+                        : 'onboarding.onboarding_next',
+                    padding: const EdgeInsets.fromLTRB(32, 0, 32, 24),
+                    backgroundColor: palette.accent,
+                    foregroundColor: palette.onAccent,
+                    onPressed: _onPrimary,
                   ),
                 ],
               ),

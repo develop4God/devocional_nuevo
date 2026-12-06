@@ -1016,6 +1016,6 @@
     "restart_failed": "No se pudo instalar la actualización. Inténtalo más tarde."
   },
   "feature_hints": {
-    "title": "Novedades"
+    "title": "Novedades de la actualización"
   }
 }

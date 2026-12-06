@@ -1016,6 +1016,6 @@
     "restart_failed": "Could not install the update. Please try again later."
   },
   "feature_hints": {
-    "title": "What's new"
+    "title": "What's new in the update"
   }
 }

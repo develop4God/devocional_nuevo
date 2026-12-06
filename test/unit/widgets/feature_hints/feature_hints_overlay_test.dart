@@ -74,19 +74,20 @@ void main() {
   }
 
   Finder dot(int i) => find.byKey(ValueKey('feature_hint_dot_$i'));
-  final close = find.byKey(FeatureHintsOverlay.closeKey);
+  final skip = find.byKey(FeatureHintsOverlay.skipKey);
+  final back = find.byKey(FeatureHintsOverlay.backKey);
   final primary = find.byKey(FeatureHintsOverlay.primaryKey);
 
-  testWidgets('renders title, first caption, dots, close and Next', (
+  testWidgets('renders title, first caption, dots, Skip and Next', (
     tester,
   ) async {
     await pumpOverlay(tester, _selection());
 
-    expect(find.text("What's new"), findsOneWidget);
+    expect(find.text("What's new in the update"), findsOneWidget);
     expect(find.text('Share devotional'), findsOneWidget);
     expect(dot(0), findsOneWidget);
     expect(dot(1), findsOneWidget);
-    expect(close, findsOneWidget);
+    expect(skip, findsOneWidget);
     expect(find.descendant(of: primary, matching: find.text('Next')),
         findsOneWidget);
   });
@@ -136,6 +137,131 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('the primary button uses the theme secondary color', (
+    tester,
+  ) async {
+    await pumpOverlay(tester, _selection());
+
+    final context = tester.element(find.byType(FeatureHintsOverlay));
+    final style =
+        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).style!;
+    expect(
+      style.backgroundColor?.resolve({}),
+      Theme.of(context).colorScheme.secondary,
+    );
+  });
+
+  testWidgets('renders in a dark theme without errors', (tester) async {
+    shownCalls = 0;
+    closeCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        supportedLocales: const [Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: FeatureHintsOverlay(
+          selection: _selection(),
+          config: const FeatureHintsConfig(),
+          onShown: () {},
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Share devotional'), findsOneWidget);
+  });
+
+  testWidgets('a fast second tap on Next never skips the last page', (
+    tester,
+  ) async {
+    await pumpOverlay(tester, _selection());
+
+    await tester.tap(primary);
+    // Past the halfway point of the page animation, where the page index
+    // already reads as the last page but the animation is still running.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(primary);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(closeCalls, 0);
+    expect(find.text('Search your prayers, thanksgivings and testimonies'),
+        findsOneWidget);
+  });
+
+  testWidgets('320x568 with 2x text scale does not overflow', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 568)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: const [Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+          ),
+          child: child!,
+        ),
+        home: FeatureHintsOverlay(
+          selection: _selection(),
+          config: const FeatureHintsConfig(),
+          onShown: () {},
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(PageView)).height, greaterThan(0));
+  });
+
+  testWidgets('Back is hidden on the first page', (tester) async {
+    await pumpOverlay(tester, _selection());
+
+    expect(back, findsNothing);
+  });
+
+  testWidgets('Back returns to the previous page and hides again on page 1', (
+    tester,
+  ) async {
+    await pumpOverlay(tester, _selection());
+    await tester.tap(primary);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(back, findsOneWidget);
+    expect(
+        find.descendant(of: back, matching: find.text('Back')), findsOneWidget);
+
+    await tester.tap(back);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Share devotional'), findsOneWidget);
+    expect(back, findsNothing);
+    expect(closeCalls, 0);
+  });
+
+  testWidgets('Skip is available on every page and closes', (tester) async {
+    await pumpOverlay(tester, _selection());
+    await tester.tap(primary);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(
+        find.descendant(of: skip, matching: find.text('Skip')), findsOneWidget);
+    await tester.tap(skip);
+    await tester.pump();
+
+    expect(closeCalls, 1);
+  });
+
   testWidgets('Got it on the last page closes', (tester) async {
     await pumpOverlay(tester, _selection());
 
@@ -148,22 +274,22 @@ void main() {
     expect(closeCalls, 1);
   });
 
-  testWidgets('close button closes from the first page', (tester) async {
+  testWidgets('Skip closes from the first page', (tester) async {
     await pumpOverlay(tester, _selection());
 
-    await tester.tap(close);
+    await tester.tap(skip);
     await tester.pump();
 
     expect(closeCalls, 1);
   });
 
-  testWidgets('a double tap on close reports the close only once', (
+  testWidgets('a double tap on Skip reports the close only once', (
     tester,
   ) async {
     await pumpOverlay(tester, _selection());
 
-    await tester.tap(close);
-    await tester.tap(close);
+    await tester.tap(skip);
+    await tester.tap(skip);
     await tester.pump();
 
     expect(closeCalls, 1);
@@ -236,9 +362,9 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final screen = Offset.zero & size;
-      expect(screen.contains(tester.getCenter(close)), isTrue);
+      expect(screen.contains(tester.getCenter(skip)), isTrue);
       expect(screen.contains(tester.getCenter(primary)), isTrue);
-      expect(tester.getRect(close).top, lessThan(tester.getRect(primary).top));
+      expect(tester.getRect(skip).top, lessThan(tester.getRect(primary).top));
       expect(tester.getRect(primary).bottom, lessThanOrEqualTo(size.height));
     });
   }

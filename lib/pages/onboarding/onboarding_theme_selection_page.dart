@@ -4,6 +4,7 @@ import 'package:devocional_nuevo/blocs/theme/theme_event.dart';
 import 'package:devocional_nuevo/utils/constants/theme_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:devocional_nuevo/widgets/step_navigation.dart';
 
 class OnboardingThemeSelectionPage extends StatefulWidget {
   final VoidCallback onNext;
@@ -57,32 +58,8 @@ class _OnboardingThemeSelectionPageState
           child: Column(
             children: [
               // Navigation header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: TextButton(
-                        onPressed: widget.onBack,
-                        child: Text(
-                          'onboarding.onboarding_back'.tr(),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: TextButton(
-                        onPressed: widget.onSkip,
-                        child: Text(
-                          'onboarding.onboarding_skip'.tr(),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              StepNavigationHeader(
+                  onBack: widget.onBack, onSkip: widget.onSkip),
 
               // Main content
               Expanded(
@@ -260,24 +237,8 @@ class _OnboardingThemeSelectionPageState
               ),
 
               // Next button
-              Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: selectedTheme != null ? widget.onNext : null,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      'onboarding.onboarding_next'.tr(),
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ),
-                ),
+              StepNavigationNextButton(
+                onPressed: selectedTheme != null ? widget.onNext : null,
               ),
             ],
           ),

@@ -1016,6 +1016,6 @@
     "restart_failed": "无法安装更新，请稍后再试。"
   },
   "feature_hints": {
-    "title": "新功能"
+    "title": "本次更新的新功能"
   }
 }
