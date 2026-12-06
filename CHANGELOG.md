@@ -7,16 +7,18 @@ Internal, developer-facing history generated from commit messages via
 Regenerate with `git-cliff -o CHANGELOG.md` before tagging a release.
 
 <!-- git-cliff: end of header -->
-## [unreleased]
+## [1.20.0+168] - 2026-12-06
 
 ### 🚀 Features
 
 - *(share)* Share devotionals as text or as a 4:5 image card ([#367](https://github.com/develop4God/devocional_nuevo/issues/367))
 - *(prayers)* Search on prayers, thanksgivings and testimonies (shared with Bible reader) ([#366](https://github.com/develop4God/devocional_nuevo/issues/366))
+- *(hints)* "What's new" feature hints release card ([#370](https://github.com/develop4God/devocional_nuevo/issues/370))
 
 ### 💼 Other
 
 - *(deps)* Bump the npm_and_yarn group across 2 directories with 2 updates ([#368](https://github.com/develop4God/devocional_nuevo/issues/368))
+- Y
 ## [1.18.0+166] - 2026-11-18
 
 ### 🚀 Features

@@ -2,8 +2,8 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.0-blue.svg)](https://flutter.dev/)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Tests](https://img.shields.io/badge/Tests-208+-brightgreen.svg)](#-testing--pruebas)
-[![Coverage](https://img.shields.io/badge/Coverage-78.5%25-brightgreen.svg)](#-testing--pruebas)
+[![Tests](https://img.shields.io/badge/Tests-143+-brightgreen.svg)](#-testing--pruebas)
+[![Coverage](https://img.shields.io/badge/Coverage-79.0%25-brightgreen.svg)](#-testing--pruebas)
 [![Build](https://img.shields.io/badge/Build-Passing-brightgreen.svg)](#)
 
 ---
@@ -62,9 +62,9 @@ favorites, spiritual tracking, and intelligent review system.
 
 | Metric              | Value                        |
 |---------------------|------------------------------|
-| Source Files (lib/) | 322 Dart files               |
-| Test Files          | 358 test files               |
-| Total Tests         | 208 tests (100% passing ✅) |
+| Source Files (lib/) | 341 Dart files               |
+| Test Files          | 374 test files               |
+| Total Tests         | 143 tests (100% passing ✅) |
 | Test Coverage       | 51.9% (10,725/20,666 lines)   |
 | Supported Languages | 10 (es, en, pt, fr, ja, zh, de, hi, ar, fil) |
 | Static Analysis     | ✅ All checks passing         |
@@ -79,16 +79,16 @@ concerns:
 lib/
 ├── blocs/  (47 files)
 ├── controllers/  (7 files)
-├── debug/  (12 files)
+├── debug/  (14 files)
 ├── extensions/  (1 files)
 ├── helpers/  (1 files)
-├── models/  (21 files)
+├── models/  (22 files)
 ├── pages/  (30 files)
 ├── providers/  (2 files)
-├── repositories/  (17 files)
-├── services/  (67 files)
-├── utils/  (23 files)
-└── widgets/  (92 files)
+├── repositories/  (19 files)
+├── services/  (72 files)
+├── utils/  (26 files)
+└── widgets/  (98 files)
 ```
 <!-- /README-STATS:lib-tree-en -->
 
@@ -99,11 +99,12 @@ lib/
 test/
 ├── behavioral/  (9 tests)
 ├── firestore_rules/  (0 files)
-├── helpers/  (12 files)
+├── fixtures/  (0 files)
+├── helpers/  (13 files)
 ├── integration/  (10 tests)
 ├── migration/  (2 tests)
 ├── models/  (1 tests)
-└── unit/  (335 tests)
+└── unit/  (351 tests)
 ```
 <!-- /README-STATS:test-tree-en -->
 
@@ -186,10 +187,10 @@ favoritos, tracking espiritual y sistema inteligente de reseñas.
 
 | Métrica                | Valor                              |
 |------------------------|------------------------------------|
-| Archivos Fuente (lib/) | 322 archivos Dart                  |
-| Archivos de Test       | 358 archivos                       |
-| Total de Tests         | 208 tests (100% aprobados ✅)     |
-| Cobertura de Tests     | 78.5% (18,430/23,491 líneas)        |
+| Archivos Fuente (lib/) | 341 archivos Dart                  |
+| Archivos de Test       | 374 archivos                       |
+| Total de Tests         | 143 tests (100% aprobados ✅)     |
+| Cobertura de Tests     | 79.0% (19,020/24,067 líneas)        |
 | Idiomas Soportados     | 10 (es, en, pt, fr, ja, zh, de, hi, ar, fil) |
 | Análisis Estático      | ✅ Todas las verificaciones pasando |
 
@@ -315,6 +316,6 @@ Website / Sitio web: https://www.develop4God.com
 
 ---
 
-App Version: 1.18.0+166
+App Version: 1.20.0+168
 
 © 2026 develop4God
