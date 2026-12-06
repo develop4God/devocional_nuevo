@@ -1014,5 +1014,8 @@
     "ready_message": "I-tap para mag-restart at makuha ang mga pinakabagong pagpapabuti.",
     "close": "Isara",
     "restart_failed": "Hindi ma-install ang update. Pakisubukang muli mamaya."
+  },
+  "feature_hints": {
+    "title": "Ano ang bago sa update"
   }
 }

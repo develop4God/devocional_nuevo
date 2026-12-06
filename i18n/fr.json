@@ -1014,5 +1014,8 @@
     "ready_message": "Touchez pour redémarrer et profiter des dernières améliorations.",
     "close": "Fermer",
     "restart_failed": "Impossible d'installer la mise à jour. Réessayez plus tard."
+  },
+  "feature_hints": {
+    "title": "Nouveautés de la mise à jour"
   }
 }

@@ -32,4 +32,9 @@ class DebugFlags {
   /// Branch used for the remote Bible versions index/downloads in debug mode.
   /// Default: 'main'
   static String debugBibleVersionsBranch = 'main';
+
+  /// Branch of Devocionales-assets used for the feature hints index and
+  /// animations in debug mode.
+  /// Default: 'main'
+  static String debugBranchFeatureHints = 'main';
 }

@@ -10,6 +10,7 @@ import 'package:devocional_nuevo/pages/bible_reader_page.dart';
 import 'package:devocional_nuevo/services/localization_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
+import 'package:devocional_nuevo/widgets/floating_font_control_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -231,12 +232,18 @@ void main() {
     await tester.tap(actions.at(1));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('A+'), findsWidgets);
-    expect(find.text('A-'), findsWidgets);
+    expect(find.byType(FloatingFontControlButtons), findsOneWidget);
+    expect(find.byKey(FloatingFontControlButtons.decreaseButtonKey),
+        findsOneWidget);
+    expect(find.byKey(FloatingFontControlButtons.increaseButtonKey),
+        findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.close_outlined));
+    await tester.tap(find.descendant(
+      of: find.byType(FloatingFontControlButtons),
+      matching: find.byIcon(Icons.close),
+    ));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('A+'), findsNothing);
+    expect(find.byType(FloatingFontControlButtons), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 200));
   });

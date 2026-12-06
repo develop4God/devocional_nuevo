@@ -22,6 +22,8 @@ import 'package:devocional_nuevo/providers/devocional_provider.dart';
 import 'package:devocional_nuevo/repositories/devocional_repository.dart';
 import 'package:devocional_nuevo/repositories/devotional_image_repository.dart';
 import 'package:devocional_nuevo/repositories/navigation_repository_impl.dart';
+import 'package:devocional_nuevo/services/feature_hints_config.dart';
+import 'package:devocional_nuevo/services/i_feature_hints_service.dart';
 import 'package:devocional_nuevo/services/devocionales_tracking.dart';
 import 'package:devocional_nuevo/services/deep_link_handler.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
@@ -39,6 +41,7 @@ import 'package:devocional_nuevo/widgets/app_bottom_nav_bar.dart';
 import 'package:devocional_nuevo/widgets/app_snack_bar.dart';
 import 'package:devocional_nuevo/widgets/devocionales/app_bar_constants.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocional_hero_section.dart';
+import 'package:devocional_nuevo/widgets/feature_hints/feature_hints_gate.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocional_tts_miniplayer_presenter.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocionales_content_widget.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocionales_page_drawer.dart';
@@ -136,6 +139,10 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       getService<DevotionalImageRepository>();
 
   late final IUpdateService _updateService = getService<IUpdateService>();
+  late final IFeatureHintsService _featureHintsService =
+      getService<IFeatureHintsService>();
+  late final FeatureHintsConfig _featureHintsConfig =
+      getService<FeatureHintsConfig>();
 
   // Pet service resolved once (not inside build) to comply with DI rules.
   late final SupporterPetService _petService =
@@ -203,6 +210,8 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateService.checkForUpdate(source: 'initState');
     });
+    // Decided once per session; failures keep the overlay hidden.
+    unawaited(_featureHintsService.load());
     _streakFuture = _loadStreak();
     _splashAnimController.initialize(
       onDismiss: () {
@@ -1143,6 +1152,10 @@ class _DevocionalesPageState extends State<DevocionalesPage>
                               isFavorite: isFavorite,
                               devocionalProvider: devocionalProvider,
                             ),
+                          FeatureHintsGate(
+                            service: _featureHintsService,
+                            config: _featureHintsConfig,
+                          ),
                           if (_fontSizeController.showControls)
                             FloatingFontControlButtons(
                               currentFontSize: _fontSizeController.fontSize,

@@ -1,6 +1,7 @@
 // ignore_for_file: public_member_api_docs
 import 'dart:convert';
 
+import 'package:devocional_nuevo/debug/feature_hints_preview_source.dart';
 import 'package:devocional_nuevo/debug/i_debug_spiritual_stats_service.dart';
 import 'package:devocional_nuevo/debug/sections/debug_banners_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_bulk_add_section.dart';
@@ -8,13 +9,17 @@ import 'package:devocional_nuevo/debug/sections/debug_crashlytics_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_devotionals_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_discovery_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_encounters_section.dart';
+import 'package:devocional_nuevo/debug/sections/debug_feature_hints_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_iap_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_onboarding_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_streak_section.dart';
 import 'package:devocional_nuevo/debug/sections/debug_tts_section.dart';
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
+import 'package:devocional_nuevo/services/feature_hints_config.dart';
+import 'package:devocional_nuevo/services/i_feature_hints_store.dart';
 import 'package:devocional_nuevo/services/onboarding_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
+import 'package:devocional_nuevo/utils/installed_version_code.dart';
 import 'package:devocional_nuevo/widgets/debug/debug_backup_section.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +40,15 @@ class DebugPage extends StatefulWidget {
 class _DebugPageState extends State<DebugPage> {
   List<String> _branches = ['main', 'dev'];
   bool _loadingBranches = false;
+  List<String> _assetsBranches = ['main'];
+  bool _loadingAssetsBranches = false;
+
+  // Debug-only composition: the feature hints preview source is built here
+  // rather than registered in the service locator, because it exists solely
+  // for this kDebugMode page and must stay apart from the app repository.
+  final http.Client _httpClient = http.Client();
+  late final IFeatureHintsPreviewSource _featureHintsPreviewSource =
+      FeatureHintsPreviewSource(httpClient: _httpClient);
 
   // Resolved once at composition time — debug page acts as a local
   // composition root (kDebugMode only, never shipped to production).
@@ -42,27 +56,56 @@ class _DebugPageState extends State<DebugPage> {
       getService<IDebugSpiritualStatsService>();
   late final OnboardingService _onboardingService =
       getService<OnboardingService>();
+  late final FeatureHintsConfig _featureHintsConfig =
+      getService<FeatureHintsConfig>();
+  late final IFeatureHintsStore _featureHintsStore =
+      getService<IFeatureHintsStore>();
 
   @override
   void initState() {
     super.initState();
     _fetchBranches();
+    _fetchAssetsBranches();
+  }
+
+  @override
+  void dispose() {
+    _httpClient.close();
+    super.dispose();
   }
 
   Future<void> _fetchBranches() async {
     setState(() => _loadingBranches = true);
+    final branches = await _fetchRepoBranches('Devocionales-json');
+    if (!mounted) return;
+    setState(() {
+      if (branches != null) _branches = branches;
+      _loadingBranches = false;
+    });
+  }
+
+  Future<void> _fetchAssetsBranches() async {
+    setState(() => _loadingAssetsBranches = true);
+    final branches = await _fetchRepoBranches('Devocionales-assets');
+    if (!mounted) return;
+    setState(() {
+      if (branches != null) _assetsBranches = branches;
+      _loadingAssetsBranches = false;
+    });
+  }
+
+  /// Branch names of develop4God/[repo], or null when GitHub is unavailable.
+  Future<List<String>?> _fetchRepoBranches(String repo) async {
     try {
-      final response = await http.get(
+      final response = await _httpClient.get(
         Uri.parse(
-          'https://api.github.com/repos/develop4God/Devocionales-json/branches',
+          'https://api.github.com/repos/develop4God/$repo/branches?per_page=100',
         ),
         headers: {'Accept': 'application/vnd.github.v3+json'},
       );
       if (response.statusCode == 200) {
         final List branches = jsonDecode(response.body);
-        setState(
-          () => _branches = branches.map((b) => b['name'] as String).toList(),
-        );
+        return branches.map((b) => b['name'] as String).toList();
       } else if (response.statusCode == 403) {
         debugPrint('⚠️ GitHub rate limit hit, using fallback branches');
       } else {
@@ -71,7 +114,7 @@ class _DebugPageState extends State<DebugPage> {
     } catch (e) {
       debugPrint('❌ Error fetching branches: $e');
     }
-    setState(() => _loadingBranches = false);
+    return null;
   }
 
   @override
@@ -103,6 +146,15 @@ class _DebugPageState extends State<DebugPage> {
             DebugDevotionalsSection(
               branches: _branches,
               loadingBranches: _loadingBranches,
+            ),
+            const SizedBox(height: 32),
+            DebugFeatureHintsSection(
+              branches: _assetsBranches,
+              loadingBranches: _loadingAssetsBranches,
+              source: _featureHintsPreviewSource,
+              store: _featureHintsStore,
+              installedVersionCode: readInstalledVersionCode,
+              config: _featureHintsConfig,
             ),
             const SizedBox(height: 32),
 
