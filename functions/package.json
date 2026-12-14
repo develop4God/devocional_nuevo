@@ -22,12 +22,16 @@
   "devDependencies": {
     "eslint": "^8.57.1",
     "eslint-config-google": "^0.14.0",
-    "firebase-functions-test": "^3.5.0"
+    "firebase-functions-test": "^4.0.0"
   },
   "overrides": {
     "uuid": "^11.1.1",
-    "minimatch@10": "^11.0.1",
-    "minimatch@9": "^11.0.1"
+    "minimatch@10": "^11.0.8",
+    "minimatch@9": "^11.0.8",
+    "glob@10": "^14.0.6",
+    "glob@13": "^14.0.6",
+    "minimatch@11": "^11.0.8",
+    "rimraf@3": "^6.1.5"
   },
   "private": true
 }
