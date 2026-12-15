@@ -142,6 +142,25 @@ void main() {
 
       expect(provider.devocionales, isEmpty);
       expect(provider.errorMessage, 'errors.network_error');
+      expect(provider.isNetworkError, isTrue);
+    });
+
+    test('re-reads offline state after the fallback fetch', () async {
+      SharedPreferences.setMockInitialValues({
+        'selectedLanguage': 'en',
+        'selectedVersion': 'KJV',
+      });
+      // Online for the primary fetch, connectivity drops during the fallback.
+      var reads = 0;
+      when(() => repository.wasLastFetchOffline).thenAnswer((_) => ++reads > 1);
+      when(() => repository.fetchAll(any(), any(), any()))
+          .thenAnswer((_) async => <Devocional>[]);
+
+      final provider = buildProvider();
+      await provider.initializeData();
+
+      expect(provider.devocionales, isEmpty);
+      expect(provider.errorMessage, 'errors.network_error');
     });
 
     test('keeps the generic error when online but nothing was loaded',
@@ -155,6 +174,7 @@ void main() {
 
       expect(provider.devocionales, isEmpty);
       expect(provider.errorMessage, 'devotionals.generic_error');
+      expect(provider.isNetworkError, isFalse);
     });
   });
 

@@ -34,6 +34,9 @@ class DevocionalProvider with ChangeNotifier {
   /// [errorMessage] value used when a load failed because the device is offline.
   static const String networkErrorKey = 'errors.network_error';
 
+  /// Whether the last load failed because the device is offline.
+  bool get isNetworkError => _errorMessage == networkErrorKey;
+
   // ========== CONCURRENCY PROTECTION ==========
   final _favoritesLock = Lock();
 
@@ -300,6 +303,8 @@ class DevocionalProvider with ChangeNotifier {
     return completer.future;
   }
 
+  /// Unlike [waitUntilLoaded], this keeps a timeout on purpose: its callers
+  /// (backup flows) have a safe fallback and simply defer the backup.
   Future<void> waitUntilInitialized() {
     if (_isInitialized) return Future.value();
     final completer = Completer<void>();
@@ -654,6 +659,8 @@ class DevocionalProvider with ChangeNotifier {
         if (allDevocionales.isEmpty) {
           // The repository swallows per-year network failures into an empty
           // list, so an unreachable index is the only offline signal here.
+          // Re-read it: the fallback fetch above may have changed it.
+          _isOfflineMode = _devocionalRepository.wasLastFetchOffline;
           throw _isOfflineMode
               ? const SocketException(
                   'No devotionals loaded: network unreachable',
