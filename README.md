@@ -2,7 +2,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.0-blue.svg)](https://flutter.dev/)
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Tests](https://img.shields.io/badge/Tests-400+-brightgreen.svg)](#-testing--pruebas)
+[![Tests](https://img.shields.io/badge/Tests-387+-brightgreen.svg)](#-testing--pruebas)
 [![Coverage](https://img.shields.io/badge/Coverage-79.0%25-brightgreen.svg)](#-testing--pruebas)
 [![Build](https://img.shields.io/badge/Build-Passing-brightgreen.svg)](#)
 
@@ -64,7 +64,7 @@ favorites, spiritual tracking, and intelligent review system.
 |---------------------|------------------------------|
 | Source Files (lib/) | 341 Dart files               |
 | Test Files          | 374 test files               |
-| Total Tests         | 400 tests (100% passing ✅) |
+| Total Tests         | 387 tests (100% passing ✅) |
 | Test Coverage       | 51.9% (10,725/20,666 lines)   |
 | Supported Languages | 10 (es, en, pt, fr, ja, zh, de, hi, ar, fil) |
 | Static Analysis     | ✅ All checks passing         |
@@ -189,8 +189,8 @@ favoritos, tracking espiritual y sistema inteligente de reseñas.
 |------------------------|------------------------------------|
 | Archivos Fuente (lib/) | 341 archivos Dart                  |
 | Archivos de Test       | 374 archivos                       |
-| Total de Tests         | 400 tests (100% aprobados ✅)     |
-| Cobertura de Tests     | 79.0% (19,002/24,067 líneas)        |
+| Total de Tests         | 387 tests (100% aprobados ✅)     |
+| Cobertura de Tests     | 79.0% (19,020/24,067 líneas)        |
 | Idiomas Soportados     | 10 (es, en, pt, fr, ja, zh, de, hi, ar, fil) |
 | Análisis Estático      | ✅ Todas las verificaciones pasando |
 
@@ -316,6 +316,6 @@ Website / Sitio web: https://www.develop4God.com
 
 ---
 
-App Version: 1.20.0+168
+App Version: 1.20.1+169
 
 © 2026 develop4God
