@@ -145,8 +145,8 @@ class Constants {
   /// _AppInitializerState for the calibration rationale.
   static const Duration appStartupTimeout = Duration(seconds: 12);
 
-  /// Timeout for DevocionalProvider.waitUntilLoaded()/waitUntilInitialized()
-  /// callers waiting on an in-flight initializeData() to finish.
+  /// Timeout for DevocionalProvider.waitUntilInitialized() callers waiting on
+  /// an in-flight initializeData() to finish.
   static const Duration devocionalProviderWaitTimeout = Duration(seconds: 30);
 
   /// Delay before devocionales_page retries initialization once after an

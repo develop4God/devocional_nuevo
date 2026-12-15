@@ -398,16 +398,22 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       }
       _navigationBloc = null;
 
+      // Offline / flaky network is not an app bug: don't report it.
+      final isNetworkError = error is StateError &&
+          error.message == DevocionalProvider.networkErrorKey;
+
       // Record error for debugging
-      try {
-        await FirebaseCrashlytics.instance.recordError(
-          error,
-          stackTrace,
-          reason: 'Failed to initialize DevocionalesNavigationBloc',
-          fatal: false,
-        );
-      } catch (_) {
-        developer.log('Failed to report initialization error to Crashlytics');
+      if (!isNetworkError) {
+        try {
+          await FirebaseCrashlytics.instance.recordError(
+            error,
+            stackTrace,
+            reason: 'Failed to initialize DevocionalesNavigationBloc',
+            fatal: false,
+          );
+        } catch (_) {
+          developer.log('Failed to report initialization error to Crashlytics');
+        }
       }
 
       // Update state to error with user-friendly message
@@ -415,8 +421,12 @@ class _DevocionalesPageState extends State<DevocionalesPage>
         setState(() {
           _initState = _PageInitializationState.error;
           // Show raw error only in debug mode, otherwise show friendly localized message
-          _initErrorMessage =
-              kDebugMode ? error.toString() : 'devotionals.generic_error'.tr();
+          _initErrorMessage = kDebugMode
+              ? error.toString()
+              : (isNetworkError
+                      ? 'errors.network_error'
+                      : 'devotionals.generic_error')
+                  .tr();
         });
       }
     }
