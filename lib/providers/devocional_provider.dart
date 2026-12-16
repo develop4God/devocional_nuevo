@@ -556,6 +556,11 @@ class DevocionalProvider with ChangeNotifier {
   Future<void> _fetchAllDevocionalesForLanguage({
     bool deferUncachedLaterYears = false,
   }) async {
+    // Nothing loaded yet, or the previous load failed: re-check the index
+    // instead of reusing a stale online/offline verdict on retry.
+    if (_allDevocionalesForCurrentLanguage.isEmpty) {
+      _devocionalRepository.resetCache();
+    }
     _isLoading = true;
     _errorMessage = null;
     _isOfflineMode = false;

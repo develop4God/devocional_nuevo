@@ -178,6 +178,24 @@ void main() {
     });
   });
 
+  group('retry after a failed load', () {
+    test('re-checks the index instead of reusing the stale offline verdict',
+        () async {
+      when(() => repository.wasLastFetchOffline).thenReturn(true);
+      when(() => repository.fetchAll(any(), any(), any()))
+          .thenAnswer((_) async => <Devocional>[]);
+
+      final provider = buildProvider();
+      await provider.initializeData();
+      expect(provider.isNetworkError, isTrue);
+
+      clearInteractions(repository);
+      await provider.initializeData();
+
+      verify(() => repository.resetCache()).called(1);
+    });
+  });
+
   group('waitUntilLoaded edge cases', () {
     test('completes immediately when no load is in flight', () async {
       final provider = buildProvider();
