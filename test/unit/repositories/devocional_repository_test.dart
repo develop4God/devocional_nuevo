@@ -507,6 +507,20 @@ void main() {
       expect(repository.wasLastFetchOffline, isFalse);
     });
 
+    test('re-checks an unreachable index when the next load starts', () async {
+      when(() => mockIndexService.fetchIndex()).thenAnswer((_) async => null);
+      await repository.getAvailableYears();
+      expect(repository.wasLastFetchOffline, isTrue);
+
+      // Back online: the next load must not reuse the offline verdict.
+      when(
+        () => mockIndexService.fetchIndex(),
+      ).thenAnswer((_) async => {'schema_version': 1});
+      await repository.getAvailableYears();
+
+      expect(repository.wasLastFetchOffline, isFalse);
+    });
+
     // The index is reachable, so only the year download can reveal that the
     // device went offline (or the link stalled) mid-load.
     group('when the index is reachable', () {

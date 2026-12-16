@@ -178,21 +178,23 @@ void main() {
     });
   });
 
-  group('retry after a failed load', () {
-    test('re-checks the index instead of reusing the stale offline verdict',
-        () async {
-      when(() => repository.wasLastFetchOffline).thenReturn(true);
+  group('offline across several years', () {
+    test('a later year does not hide an earlier network failure', () async {
+      when(() => repository.getAvailableYears())
+          .thenAnswer((_) async => [2025, 2026]);
+      // 2025 fails on the network; 2026 is empty for a non-network reason.
+      var reads = 0;
+      when(() => repository.wasLastFetchOffline)
+          .thenAnswer((_) => ++reads == 1);
       when(() => repository.fetchAll(any(), any(), any()))
           .thenAnswer((_) async => <Devocional>[]);
 
       final provider = buildProvider();
       await provider.initializeData();
+
+      expect(provider.devocionales, isEmpty);
+      expect(provider.errorMessage, 'errors.network_error');
       expect(provider.isNetworkError, isTrue);
-
-      clearInteractions(repository);
-      await provider.initializeData();
-
-      verify(() => repository.resetCache()).called(1);
     });
   });
 

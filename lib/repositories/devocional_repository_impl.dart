@@ -511,6 +511,9 @@ class DevocionalRepositoryImpl implements DevocionalRepository {
 
   @override
   Future<List<int>> getAvailableYears() async {
+    // Every load starts here. Retry an index that was unreachable last time,
+    // so a retry after reconnecting does not reuse the stale offline verdict.
+    if (_indexUnreachable) _indexFetched = false;
     await _ensureIndexFetched();
 
     if (!_indexUnreachable && _cachedIndex != null) {

@@ -426,7 +426,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
           _initErrorMessage = kDebugMode
               ? error.toString()
               : (isNetworkError
-                      ? 'errors.network_error'
+                      ? DevocionalProvider.networkErrorKey
                       : 'devotionals.generic_error')
                   .tr();
         });
