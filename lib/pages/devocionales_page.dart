@@ -124,6 +124,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
   DevocionalesNavigationBloc? _navigationBloc;
   _PageInitializationState _initState = _PageInitializationState.notStarted;
   String? _initErrorMessage;
+  bool _initFailedOffline = false;
 
   // Track last processed devotionals to prevent duplicate updates
   List<Devocional>? _lastProcessedDevocionales;
@@ -236,6 +237,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     setState(() {
       _initState = _PageInitializationState.loading;
       _initErrorMessage = null;
+      _initFailedOffline = false;
     });
 
     // Direct async initialization - no postFrameCallback needed for Provider access
@@ -270,6 +272,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       // terminal state, so an empty list here reflects a real failure, not a
       // timing gap — surface the provider's own error instead of guessing.
       if (devocionalProvider.devocionales.isEmpty) {
+        _initFailedOffline = devocionalProvider.isNetworkError;
         throw StateError(
           devocionalProvider.errorMessage ??
               'No devotionals available after initialization',
@@ -398,16 +401,21 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       }
       _navigationBloc = null;
 
+      // Offline / flaky network is not an app bug: don't report it.
+      final isNetworkError = _initFailedOffline;
+
       // Record error for debugging
-      try {
-        await FirebaseCrashlytics.instance.recordError(
-          error,
-          stackTrace,
-          reason: 'Failed to initialize DevocionalesNavigationBloc',
-          fatal: false,
-        );
-      } catch (_) {
-        developer.log('Failed to report initialization error to Crashlytics');
+      if (!isNetworkError) {
+        try {
+          await FirebaseCrashlytics.instance.recordError(
+            error,
+            stackTrace,
+            reason: 'Failed to initialize DevocionalesNavigationBloc',
+            fatal: false,
+          );
+        } catch (_) {
+          developer.log('Failed to report initialization error to Crashlytics');
+        }
       }
 
       // Update state to error with user-friendly message
@@ -415,8 +423,12 @@ class _DevocionalesPageState extends State<DevocionalesPage>
         setState(() {
           _initState = _PageInitializationState.error;
           // Show raw error only in debug mode, otherwise show friendly localized message
-          _initErrorMessage =
-              kDebugMode ? error.toString() : 'devotionals.generic_error'.tr();
+          _initErrorMessage = kDebugMode
+              ? error.toString()
+              : (isNetworkError
+                      ? DevocionalProvider.networkErrorKey
+                      : 'devotionals.generic_error')
+                  .tr();
         });
       }
     }

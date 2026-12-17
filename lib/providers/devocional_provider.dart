@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:io';
 
 import 'package:devocional_nuevo/controllers/audio_controller.dart'; // NEW
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
@@ -30,6 +31,12 @@ import 'package:synchronized/synchronized.dart';
 /// Simplified provider focused on data management only
 /// Audio functionality moved to AudioController
 class DevocionalProvider with ChangeNotifier {
+  /// [errorMessage] value used when a load failed because the device is offline.
+  static const String networkErrorKey = 'errors.network_error';
+
+  /// Whether the last load failed because the device is offline.
+  bool get isNetworkError => _errorMessage == networkErrorKey;
+
   // ========== CONCURRENCY PROTECTION ==========
   final _favoritesLock = Lock();
 
@@ -275,7 +282,13 @@ class DevocionalProvider with ChangeNotifier {
 
   /// Completes when [isLoading] transitions to false.
   /// Safe to call when already idle — completes immediately.
-  /// Times out after 30 seconds (allows the retry block to run).
+  ///
+  /// Deliberately has no clock. A slow link can legitimately take longer than
+  /// any fixed window, and a fixed timeout here turned slow-but-successful
+  /// loads into the page error state. Termination is guaranteed by progress
+  /// based guards instead: the repository fails any request that stops
+  /// receiving bytes (idle timeout, not total time), and the fetch `finally`
+  /// always clears [isLoading], so a failed load completes this future too.
   Future<void> waitUntilLoaded() {
     if (!_isLoading) return Future.value();
     final completer = Completer<void>();
@@ -287,15 +300,11 @@ class DevocionalProvider with ChangeNotifier {
     }
 
     addListener(listener);
-    return completer.future.timeout(
-      Constants.devocionalProviderWaitTimeout,
-      onTimeout: () {
-        removeListener(listener);
-        throw TimeoutException('Provider initialization timed out after 30s');
-      },
-    );
+    return completer.future;
   }
 
+  /// Unlike [waitUntilLoaded], this keeps a timeout on purpose: its callers
+  /// (backup flows) have a safe fallback and simply defer the backup.
   Future<void> waitUntilInitialized() {
     if (_isInitialized) return Future.value();
     final completer = Completer<void>();
@@ -562,6 +571,9 @@ class DevocionalProvider with ChangeNotifier {
       final List<Devocional> allDevocionales = [];
       final List<int> deferredYears = [];
       var hasCachedYear = false;
+      // wasLastFetchOffline reflects only the latest fetchAll, so collect it
+      // per year: a later year must not hide an earlier network failure.
+      var anyYearFetchOffline = false;
 
       // Ascending, so a deferred year always sorts after every loaded year and
       // the reading position (a list index) cannot shift.
@@ -582,6 +594,8 @@ class DevocionalProvider with ChangeNotifier {
             'DevocionalProvider: fetchAll(year=$year) starting');
         final List<Devocional> yearDevocionales = await _devocionalRepository
             .fetchAll(year, _selectedLanguage, _selectedVersion);
+        anyYearFetchOffline =
+            anyYearFetchOffline || _devocionalRepository.wasLastFetchOffline;
         _logFetchBreadcrumb(
           'DevocionalProvider: fetchAll(year=$year) done, '
           '${yearDevocionales.length} devotionals',
@@ -594,8 +608,9 @@ class DevocionalProvider with ChangeNotifier {
       }
       _deferredYears = deferredYears;
 
-      // ── Offline mode: driven by whether index was reachable ──────────────
-      _isOfflineMode = _devocionalRepository.wasLastFetchOffline;
+      // ── Offline mode: index unreachable or a year failed on the network ──
+      _isOfflineMode =
+          anyYearFetchOffline || _devocionalRepository.wasLastFetchOffline;
 
       if (allDevocionales.isEmpty) {
         // CRITICAL FIX: If no devotionals found for selected language, try fallback language
@@ -648,7 +663,15 @@ class DevocionalProvider with ChangeNotifier {
         }
 
         if (allDevocionales.isEmpty) {
-          throw Exception('No devotionals loaded from any year');
+          // The repository swallows per-year network failures into an empty
+          // list, so its offline verdict is the only signal here.
+          _isOfflineMode =
+              anyYearFetchOffline || _devocionalRepository.wasLastFetchOffline;
+          throw _isOfflineMode
+              ? const SocketException(
+                  'No devotionals loaded: network unreachable',
+                )
+              : Exception('No devotionals loaded from any year');
         }
       }
 
@@ -662,7 +685,7 @@ class DevocionalProvider with ChangeNotifier {
       );
     } catch (e) {
       _errorMessage = isTransientNetworkError(e)
-          ? 'errors.network_error'
+          ? networkErrorKey
           : 'devotionals.generic_error';
       _allDevocionalesForCurrentLanguage = [];
       _filteredDevocionales = [];

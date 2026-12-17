@@ -506,6 +506,89 @@ void main() {
 
       expect(repository.wasLastFetchOffline, isFalse);
     });
+
+    test('re-checks an unreachable index when the next load starts', () async {
+      when(() => mockIndexService.fetchIndex()).thenAnswer((_) async => null);
+      await repository.getAvailableYears();
+      expect(repository.wasLastFetchOffline, isTrue);
+
+      // Back online: the next load must not reuse the offline verdict.
+      when(
+        () => mockIndexService.fetchIndex(),
+      ).thenAnswer((_) async => {'schema_version': 1});
+      await repository.getAvailableYears();
+
+      expect(repository.wasLastFetchOffline, isFalse);
+    });
+
+    // The index is reachable, so only the year download can reveal that the
+    // device went offline (or the link stalled) mid-load.
+    group('when the index is reachable', () {
+      setUp(() {
+        when(
+          () => mockIndexService.fetchIndex(),
+        ).thenAnswer((_) async => {'schema_version': 1});
+      });
+
+      test('is true when the year download fails with a socket error',
+          () async {
+        when(
+          () => mockHttpClient.send(any()),
+        ).thenThrow(const SocketException('Network is unreachable'));
+
+        await repository.fetchAll(2099, 'es', 'RVR1960');
+
+        expect(repository.wasLastFetchOffline, isTrue);
+      });
+
+      test('is true when the year download stalls past the idle timeout',
+          () async {
+        final stallRepository = DevocionalRepositoryImpl(
+          httpClient: mockHttpClient,
+          devocionalIndexService: mockIndexService,
+          cacheMetadataService: mockMetadataService,
+          fetchTimeout: const Duration(milliseconds: 50),
+        );
+        when(
+          () => mockHttpClient.send(any()),
+        ).thenAnswer((_) => Completer<http.StreamedResponse>().future);
+
+        await stallRepository.fetchAll(2099, 'es', 'RVR1960');
+
+        expect(stallRepository.wasLastFetchOffline, isTrue);
+      });
+
+      test('is false when the server answers with an error status', () async {
+        when(() => mockHttpClient.send(any())).thenAnswer(
+          (_) async => http.StreamedResponse(Stream.value(<int>[]), 500),
+        );
+
+        await repository.fetchAll(2099, 'es', 'RVR1960');
+
+        expect(repository.wasLastFetchOffline, isFalse);
+      });
+
+      test('clears once a later fetch succeeds', () async {
+        when(
+          () => mockHttpClient.send(any()),
+        ).thenThrow(const SocketException('Network is unreachable'));
+        await repository.fetchAll(2099, 'es', 'RVR1960');
+        expect(repository.wasLastFetchOffline, isTrue);
+
+        final responseBody = json.encode(
+          _buildApiResponse(language: 'es', version: 'RVR1960'),
+        );
+        when(() => mockHttpClient.send(any())).thenAnswer(
+          (_) async => http.StreamedResponse(
+            Stream.value(utf8.encode(responseBody)),
+            200,
+          ),
+        );
+        await repository.fetchAll(2099, 'es', 'RVR1960');
+
+        expect(repository.wasLastFetchOffline, isFalse);
+      });
+    });
   });
 
   // ---------------------------------------------------------------------------
