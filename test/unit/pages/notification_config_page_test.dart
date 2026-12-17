@@ -4,6 +4,7 @@ library;
 import 'package:devocional_nuevo/blocs/theme/theme_bloc.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_repository.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_state.dart';
+import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:devocional_nuevo/pages/notification_config_page.dart';
 import 'package:devocional_nuevo/services/auth_service.dart';
 import 'package:devocional_nuevo/services/notification_service.dart';
@@ -11,6 +12,7 @@ import 'package:devocional_nuevo/services/push_messaging.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/user_profile_store.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,10 +32,25 @@ class TestThemeBloc extends ThemeBloc {
   }
 }
 
+/// Signed-out auth whose anonymous sign-in retry fails, as it does offline.
+class _OfflineMockFirebaseAuth extends MockFirebaseAuth {
+  _OfflineMockFirebaseAuth() : super(signedIn: false);
+
+  // async so the failure surfaces after a real await, like the network call;
+  // a synchronous throw would run the page's catch inside initState.
+  @override
+  Future<UserCredential> signInAnonymously() async =>
+      throw FirebaseAuthException(
+        code: 'network-request-failed',
+      );
+}
+
 Future<void> pumpPage(
   WidgetTester tester, {
   required MockFirebaseAuth auth,
   required FakeFirebaseFirestore firestore,
+  // pumpAndSettle outlasts the snackbar's 3s duration and dismisses it.
+  bool settle = true,
 }) async {
   await tester.pumpWidget(
     BlocProvider<ThemeBloc>(
@@ -43,7 +60,12 @@ Future<void> pumpPage(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 }
 
 void main() {
@@ -168,6 +190,35 @@ void main() {
           find.byType(ElevatedButton),
         );
         expect(confirmButton.onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'shows the network error snackbar when offline sign-in cannot recover',
+      (tester) async {
+        await pumpPage(
+          tester,
+          auth: _OfflineMockFirebaseAuth(),
+          firestore: FakeFirebaseFirestore(),
+          settle: false,
+        );
+
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text('errors.network_error'.tr()), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'recovers via anonymous sign-in without showing an error snackbar',
+      (tester) async {
+        await pumpPage(
+          tester,
+          auth: MockFirebaseAuth(signedIn: false),
+          firestore: FakeFirebaseFirestore(),
+          settle: false,
+        );
+
+        expect(find.byType(SnackBar), findsNothing);
       },
     );
   });
