@@ -1,5 +1,6 @@
 // lib/repositories/devocional_repository_impl.dart
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
@@ -10,6 +11,7 @@ import 'package:devocional_nuevo/models/devocional_model.dart';
 import 'package:devocional_nuevo/services/cache_metadata_service.dart';
 import 'package:devocional_nuevo/services/devocional_index_service.dart';
 import 'package:devocional_nuevo/utils/constants/constants.dart';
+import 'package:devocional_nuevo/utils/network_error_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -40,6 +42,10 @@ class DevocionalRepositoryImpl implements DevocionalRepository {
   Map<String, dynamic>? _cachedIndex;
   bool _indexUnreachable = false;
   bool _indexFetched = false;
+
+  /// Whether the most recent [fetchAll] call failed on the network (socket
+  /// error or idle timeout) after the index was already resolved.
+  bool _lastYearFetchFailedOnNetwork = false;
 
   DevocionalRepositoryImpl({
     required http.Client httpClient,
@@ -77,13 +83,15 @@ class DevocionalRepositoryImpl implements DevocionalRepository {
   // ── INDEX CACHE ────────────────────────────────────────────────────────────
 
   @override
-  bool get wasLastFetchOffline => _indexUnreachable;
+  bool get wasLastFetchOffline =>
+      _indexUnreachable || _lastYearFetchFailedOnNetwork;
 
   @override
   void resetCache() {
     _cachedIndex = null;
     _indexUnreachable = false;
     _indexFetched = false;
+    _lastYearFetchFailedOnNetwork = false;
     debugPrint('🔄 [DevocionalRepository] Index cache reset');
   }
 
@@ -158,6 +166,7 @@ class DevocionalRepositoryImpl implements DevocionalRepository {
     String language,
     String version,
   ) async {
+    _lastYearFetchFailedOnNetwork = false;
     final CacheStatus status = await checkCacheStatus(year, language, version);
     final bool hasLocal = status.hasLocal;
 
@@ -204,6 +213,9 @@ class DevocionalRepositoryImpl implements DevocionalRepository {
         }
       } catch (e) {
         debugPrint('⚠️ Error loading year $year: $e');
+        if (e is TimeoutException || isTransientNetworkError(e)) {
+          _lastYearFetchFailedOnNetwork = true;
+        }
         if (hasLocal) {
           final List<Devocional> local =
               await readLocal(year, language, version);
@@ -499,6 +511,9 @@ class DevocionalRepositoryImpl implements DevocionalRepository {
 
   @override
   Future<List<int>> getAvailableYears() async {
+    // Every load starts here. Retry an index that was unreachable last time,
+    // so a retry after reconnecting does not reuse the stale offline verdict.
+    if (_indexUnreachable) _indexFetched = false;
     await _ensureIndexFetched();
 
     if (!_indexUnreachable && _cachedIndex != null) {

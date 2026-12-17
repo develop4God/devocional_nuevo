@@ -92,7 +92,8 @@ abstract class DevocionalRepository {
 
   // ── CACHE CONTROL ─────────────────────────────────────────────────────────
 
-  /// True when the last index fetch failed (offline or server unreachable).
+  /// True when the index was unreachable, or when the most recent [fetchAll]
+  /// call failed on the network (socket error or idle timeout).
   bool get wasLastFetchOffline;
 
   // ── DOWNLOAD ORCHESTRATION ────────────────────────────────────────────────

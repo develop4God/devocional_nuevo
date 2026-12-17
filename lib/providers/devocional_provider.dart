@@ -571,6 +571,9 @@ class DevocionalProvider with ChangeNotifier {
       final List<Devocional> allDevocionales = [];
       final List<int> deferredYears = [];
       var hasCachedYear = false;
+      // wasLastFetchOffline reflects only the latest fetchAll, so collect it
+      // per year: a later year must not hide an earlier network failure.
+      var anyYearFetchOffline = false;
 
       // Ascending, so a deferred year always sorts after every loaded year and
       // the reading position (a list index) cannot shift.
@@ -591,6 +594,8 @@ class DevocionalProvider with ChangeNotifier {
             'DevocionalProvider: fetchAll(year=$year) starting');
         final List<Devocional> yearDevocionales = await _devocionalRepository
             .fetchAll(year, _selectedLanguage, _selectedVersion);
+        anyYearFetchOffline =
+            anyYearFetchOffline || _devocionalRepository.wasLastFetchOffline;
         _logFetchBreadcrumb(
           'DevocionalProvider: fetchAll(year=$year) done, '
           '${yearDevocionales.length} devotionals',
@@ -603,8 +608,9 @@ class DevocionalProvider with ChangeNotifier {
       }
       _deferredYears = deferredYears;
 
-      // ── Offline mode: driven by whether index was reachable ──────────────
-      _isOfflineMode = _devocionalRepository.wasLastFetchOffline;
+      // ── Offline mode: index unreachable or a year failed on the network ──
+      _isOfflineMode =
+          anyYearFetchOffline || _devocionalRepository.wasLastFetchOffline;
 
       if (allDevocionales.isEmpty) {
         // CRITICAL FIX: If no devotionals found for selected language, try fallback language
@@ -658,9 +664,9 @@ class DevocionalProvider with ChangeNotifier {
 
         if (allDevocionales.isEmpty) {
           // The repository swallows per-year network failures into an empty
-          // list, so an unreachable index is the only offline signal here.
-          // Re-read it: the fallback fetch above may have changed it.
-          _isOfflineMode = _devocionalRepository.wasLastFetchOffline;
+          // list, so its offline verdict is the only signal here.
+          _isOfflineMode =
+              anyYearFetchOffline || _devocionalRepository.wasLastFetchOffline;
           throw _isOfflineMode
               ? const SocketException(
                   'No devotionals loaded: network unreachable',
