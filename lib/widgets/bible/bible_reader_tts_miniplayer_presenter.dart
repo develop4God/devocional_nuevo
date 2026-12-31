@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bible_reader_core/bible_reader_core.dart';
 import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
@@ -41,6 +43,9 @@ class BibleReaderTtsMiniplayerPresenter {
   /// Set to true when the modal opens, false when closed or user dismisses.
   /// Prevents duplicate modals and duplicate pop attempts.
   bool _shouldAutoCloseOnCompletion = false;
+
+  /// Passage whose text is loaded into TTS. The reader may have moved on since.
+  ({String? translation, String? book, int? chapter})? _loadedPassage;
 
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
@@ -131,6 +136,7 @@ class BibleReaderTtsMiniplayerPresenter {
                                   '❌ Error logging TTS play analytics: $e',
                                 );
                               }
+                              unawaited(logBiblePlay());
                               ttsAudioController.play();
                             }
                           },
@@ -216,6 +222,31 @@ class BibleReaderTtsMiniplayerPresenter {
     ).whenComplete(() {
       _shouldAutoCloseOnCompletion = false;
     });
+  }
+
+  /// Records the passage of [state]; call when its text is set on TTS.
+  void setLoadedPassage(BibleReaderState state) {
+    _loadedPassage = (
+      translation: state.selectedVersion?.name,
+      book: state.selectedBookName,
+      chapter: state.selectedChapter,
+    );
+  }
+
+  /// Logs a user-initiated Bible audio start or resume. Never throws, so
+  /// analytics failures cannot block playback.
+  Future<void> logBiblePlay() async {
+    final passage = _loadedPassage;
+    if (passage == null) return;
+    try {
+      await _analyticsService.logTtsBiblePlay(
+        translation: passage.translation,
+        book: passage.book,
+        chapter: passage.chapter,
+      );
+    } catch (e) {
+      debugPrint('❌ Error logging Bible TTS play analytics: $e');
+    }
   }
 
   /// Reset the modal showing state without disposing resources.

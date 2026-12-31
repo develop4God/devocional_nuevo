@@ -1,6 +1,8 @@
 @Tags(['unit', 'pages'])
 library;
 
+import 'dart:io';
+
 import 'package:devocional_nuevo/pages/app_navigation_shell.dart';
 import 'package:devocional_nuevo/widgets/app_bottom_nav_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,18 @@ void main() {
         ),
         returnsNormally,
       );
+    });
+  });
+
+  group('Bible tab analytics wiring', () {
+    // Source check: the Bible tab reads versions from a static registry and
+    // real databases, so its remount cannot be pumped here.
+    test('remounts after a version download do not log a new visit', () {
+      final source = File(
+        'lib/pages/app_navigation_shell.dart',
+      ).readAsStringSync();
+
+      expect(source, contains('logOpen: _refreshCounter == 0,'));
     });
   });
 }

@@ -1,4 +1,9 @@
+@Tags(['behavioral', 'pages'])
+library;
+
 // test/behavioral/bible_reader_behavior_test.dart
+
+import 'dart:async';
 
 import 'package:bible_reader_core/bible_reader_core.dart';
 import 'package:devocional_nuevo/blocs/bible_note_bloc.dart';
@@ -7,6 +12,7 @@ import 'package:devocional_nuevo/blocs/bible_note_state.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_bloc.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_event.dart';
 import 'package:devocional_nuevo/pages/bible_reader_page.dart';
+import 'package:devocional_nuevo/services/i_analytics_service.dart';
 import 'package:devocional_nuevo/services/localization_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
@@ -35,6 +41,42 @@ class MockBibleNoteBloc extends Mock implements BibleNoteBloc {
   void add(BibleNoteEvent event) {}
   @override
   Future<void> close() async {}
+}
+
+class RecordingAnalyticsService extends FakeAnalyticsService {
+  final bibleOpens = <(String?, String?, int?)>[];
+  final ttsBiblePlays = <(String?, String?, int?)>[];
+
+  /// How the Bible log calls should fail, if at all.
+  Future<void> Function() result = () async {};
+
+  @override
+  Future<void> logBibleOpen({String? translation, String? book, int? chapter}) {
+    bibleOpens.add((translation, book, chapter));
+    return result();
+  }
+
+  @override
+  Future<void> logTtsBiblePlay({
+    String? translation,
+    String? book,
+    int? chapter,
+  }) {
+    ttsBiblePlays.add((translation, book, chapter));
+    return result();
+  }
+}
+
+/// Holds chapter loading open (when [gate] is set) or returns no books.
+class ControllableBibleDbService extends FakeBibleDbService {
+  Completer<void>? gate;
+  bool noBooks = false;
+
+  @override
+  Future<List<Map<String, dynamic>>> getAllBooks() async {
+    await gate?.future;
+    return noBooks ? [] : await super.getAllBooks();
+  }
 }
 
 class FakeBibleDbService extends Fake implements BibleDbService {
@@ -169,6 +211,7 @@ void main() {
   Widget createWidgetUnderTest({
     ({String bookName, int chapter, int verse})? initialReference,
     List<BibleVersion>? versions,
+    bool logOpen = true,
   }) {
     return MultiBlocProvider(
       providers: [
@@ -184,6 +227,7 @@ void main() {
             readerService: readerService,
             flutterTts: mockTts,
             initialReference: initialReference,
+            logOpen: logOpen,
           ),
         ),
       ),
@@ -326,5 +370,246 @@ void main() {
 
     expect(find.text('Juan 1'), findsWidgets);
     expect(find.text('Juan 2'), findsNothing);
+  });
+
+  group('Bible analytics', () {
+    late RecordingAnalyticsService analytics;
+
+    setUp(() {
+      analytics = RecordingAnalyticsService();
+      final locator = ServiceLocator();
+      locator.unregister<IAnalyticsService>();
+      locator.registerSingleton<IAnalyticsService>(analytics);
+      when(() => mockTts.pause()).thenAnswer((_) async => 1);
+      when(() => mockVoiceService.setUserSavedVoice(any()))
+          .thenAnswer((_) async {});
+    });
+
+    Future<void> settle(WidgetTester tester) async {
+      for (int i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> openReader(
+      WidgetTester tester, {
+      ({String bookName, int chapter, int verse})? initialReference,
+    }) async {
+      await tester.pumpWidget(createWidgetUnderTest(
+        versions: [testVersion],
+        initialReference: initialReference,
+      ));
+      await waitForReader(tester);
+      await settle(tester);
+    }
+
+    Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await settle(tester);
+    }
+
+    testWidgets('logs bible_open once with the loaded position',
+        (tester) async {
+      await openReader(tester);
+
+      expect(analytics.bibleOpens, [('RVR1960', 'Jn', 1)]);
+    });
+
+    testWidgets('logs bible_open with the initialReference destination', (
+      tester,
+    ) async {
+      await openReader(
+        tester,
+        initialReference: (bookName: 'Jn', chapter: 3, verse: 2),
+      );
+
+      expect(analytics.bibleOpens, [('RVR1960', 'Jn', 3)]);
+    });
+
+    testWidgets('does not log bible_open again on chapter change or rebuild', (
+      tester,
+    ) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byTooltip('bible.next_chapter'));
+      await openReader(tester);
+
+      expect(find.text('Juan 2'), findsWidgets);
+      expect(analytics.bibleOpens, hasLength(1));
+    });
+
+    testWidgets('skips bible_open when disposed before loading ends', (
+      tester,
+    ) async {
+      final db = ControllableBibleDbService()..gate = Completer<void>();
+      testVersion.service = db;
+      await tester.pumpWidget(createWidgetUnderTest(versions: [testVersion]));
+      await tester.pump();
+
+      await tester.pumpWidget(const SizedBox());
+      db.gate!.complete();
+      await settle(tester);
+
+      expect(analytics.bibleOpens, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('logs bible_open without book data when there are no books', (
+      tester,
+    ) async {
+      testVersion.service = ControllableBibleDbService()..noBooks = true;
+
+      await openReader(tester);
+
+      expect(analytics.bibleOpens, [('RVR1960', null, null)]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('logs tts_bible_play on start and resume, not on pause', (
+      tester,
+    ) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      expect(analytics.ttsBiblePlays, [('RVR1960', 'Jn', 1)]);
+
+      await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
+      expect(analytics.ttsBiblePlays, hasLength(1));
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow_rounded));
+      expect(analytics.ttsBiblePlays, [
+        ('RVR1960', 'Jn', 1),
+        ('RVR1960', 'Jn', 1),
+      ]);
+    });
+
+    testWidgets('logs tts_bible_play only after the voice dialog continues', (
+      tester,
+    ) async {
+      when(() => mockVoiceService.hasUserSavedVoice(any()))
+          .thenAnswer((_) async => false);
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      expect(analytics.ttsBiblePlays, isEmpty);
+
+      await tapAndSettle(tester, find.text('app.skip'));
+      expect(analytics.ttsBiblePlays, [('RVR1960', 'Jn', 1)]);
+    });
+
+    testWidgets('does not log bible_open when the visit is already logged', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        createWidgetUnderTest(versions: [testVersion], logOpen: false),
+      );
+      await waitForReader(tester);
+      await settle(tester);
+
+      expect(analytics.bibleOpens, isEmpty);
+    });
+
+    testWidgets('logs the loaded passage when resuming after navigating away', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+      await tapAndSettle(tester, find.text('Juan').first);
+      await tapAndSettle(tester, find.text('Génesis').last);
+      expect(find.text('Génesis 1'), findsWidgets);
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+
+      expect(analytics.ttsBiblePlays, [
+        ('RVR1960', 'Jn', 1),
+        ('RVR1960', 'Jn', 1),
+      ]);
+    });
+
+    testWidgets('logs a quick double tap on play once', (tester) async {
+      final gate = Completer<bool>();
+      when(() => mockVoiceService.hasUserSavedVoice(any()))
+          .thenAnswer((_) => gate.future);
+      await openReader(tester);
+      final play = find.byIcon(Icons.play_arrow).last;
+
+      // Both taps land before the first one reaches play().
+      await tester.tap(play);
+      await tester.tap(play);
+      gate.complete(true);
+      await settle(tester);
+
+      expect(analytics.ttsBiblePlays, hasLength(1));
+    });
+
+    // The two unmount tests resume from pause: a first play would hit the
+    // disposed controller in setText before reaching the log.
+    Future<void> playThenPause(WidgetTester tester) async {
+      await openReader(tester);
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+      analytics.ttsBiblePlays.clear();
+      // Pre-existing: play() still runs after unmount and would write to a
+      // disposed notifier. Hold it at its first await.
+      when(() => mockVoiceService.getSavedSpeechRate())
+          .thenAnswer((_) => Completer<double>().future);
+    }
+
+    testWidgets('does not log play when unmounted while loading the voice', (
+      tester,
+    ) async {
+      await playThenPause(tester);
+      final gate = Completer<String>();
+      when(() => mockVoiceService.loadSavedVoice(any()))
+          .thenAnswer((_) => gate.future);
+      await tester.tap(find.byIcon(Icons.play_arrow).last);
+      await tester.pump();
+
+      await tester.pumpWidget(const SizedBox());
+      gate.complete('Test Voice');
+      await settle(tester);
+
+      expect(analytics.ttsBiblePlays, isEmpty);
+    });
+
+    testWidgets('does not log play when unmounted after the voice dialog', (
+      tester,
+    ) async {
+      await playThenPause(tester);
+      final gate = Completer<void>();
+      when(() => mockVoiceService.hasUserSavedVoice(any()))
+          .thenAnswer((_) async => false);
+      when(() => mockVoiceService.setUserSavedVoice(any()))
+          .thenAnswer((_) => gate.future);
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      await tapAndSettle(tester, find.text('app.skip'));
+
+      await tester.pumpWidget(const SizedBox());
+      gate.complete();
+      await settle(tester);
+
+      expect(analytics.ttsBiblePlays, isEmpty);
+    });
+
+    for (final (name, failure) in <(String, Future<void> Function())>[
+      ('throws', () => throw StateError('analytics down')),
+      ('fails asynchronously', () => Future.error(StateError('analytics'))),
+    ]) {
+      testWidgets('playback starts when analytics $name', (tester) async {
+        analytics.result = failure;
+        await openReader(tester);
+
+        await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+
+        expect(analytics.ttsBiblePlays, hasLength(1));
+        verify(() => mockTts.speak(any())).called(greaterThan(0));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

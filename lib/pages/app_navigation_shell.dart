@@ -286,6 +286,7 @@ class _BibleTabState extends State<_BibleTab> {
           key: ValueKey('bible_reader_${_language}_$_refreshCounter'),
           versions: snapshot.data ?? const [],
           initialReference: widget.initialReference,
+          logOpen: _refreshCounter == 0,
           onVersionsMayHaveChanged: _refreshVersions,
         );
       },

@@ -71,6 +71,10 @@ class BibleReaderPage extends StatefulWidget {
   /// list. Optional so BibleReaderPage remains usable standalone.
   final VoidCallback? onVersionsMayHaveChanged;
 
+  /// False when the current visit already logged `bible_open`, e.g. on the
+  /// remount that follows a version download.
+  final bool logOpen;
+
   const BibleReaderPage({
     super.key,
     required this.versions,
@@ -79,6 +83,7 @@ class BibleReaderPage extends StatefulWidget {
     this.flutterTts,
     this.initialReference,
     this.onVersionsMayHaveChanged,
+    this.logOpen = true,
   });
 
   @override
@@ -99,6 +104,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   late final BibleReaderTtsMiniplayerPresenter _ttsMiniplayerPresenter;
   late final TtsAutoScrollDriver _ttsAutoScrollDriver;
   late final VoiceSettingsService _voiceSettingsService;
+  late final IAnalyticsService _analyticsService;
 
   // Cached verse-index resolver for TTS highlight. Rebuilt when the verse list
   // identity changes (a new chapter loads), keyed by the verses list
@@ -106,6 +112,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   // cumulative word counts on every playback tick.
   TtsVerseIndexResolver? _cachedVerseResolver;
   List<Map<String, dynamic>>? _cachedVerses;
+  // True while a play/pause tap is being handled, so a quick second tap is not
+  // logged as another play.
+  bool _playTapInFlight = false;
   // Guards addPostFrameCallback callbacks after dispose().
   bool _disposed = false;
   // Set while an initialReference scroll-into-view is still owed, so the
@@ -156,6 +165,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     // ── TTS ──────────────────────────────────────────────────────────────────
     // Resolve all TTS dependencies once at init-time, never inside handlers.
     _voiceSettingsService = getService<VoiceSettingsService>();
+    _analyticsService = getService<IAnalyticsService>();
     final flutterTts = widget.flutterTts ?? FlutterTts();
 
     _ttsAudioController = TtsAudioController(
@@ -165,7 +175,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
     _ttsMiniplayerPresenter = BibleReaderTtsMiniplayerPresenter(
       ttsAudioController: _ttsAudioController,
-      analyticsService: getService<IAnalyticsService>(),
+      analyticsService: _analyticsService,
       // Delegate voice selector to the single implementation on this page.
       onShowVoiceSelector: (ctx, lang, sampleText) =>
           _showBibleVoiceSelector(ctx, lang, sampleText),
@@ -229,13 +239,29 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         } catch (e) {
           debugPrint('[BibleReaderPage] navigateToReference failed: $e');
         }
+        await _logBibleOpen();
       });
     } else {
-      _controller.initialize(deviceLanguage);
+      _controller.initialize(deviceLanguage).then((_) => _logBibleOpen());
     }
 
     if (versionsLanguageCode == 'en') {
       _checkKjvBannerVisibility();
+    }
+  }
+
+  /// Logs the Bible visit; called once, after the initial position is loaded.
+  Future<void> _logBibleOpen() async {
+    if (_disposed || !widget.logOpen) return;
+    final state = _controller.state;
+    try {
+      await _analyticsService.logBibleOpen(
+        translation: state.selectedVersion?.name,
+        book: state.selectedBookName,
+        chapter: state.selectedChapter,
+      );
+    } catch (e) {
+      debugPrint('[BibleReaderPage] Error logging bible_open: $e');
     }
   }
 
@@ -835,14 +861,33 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         version,
       );
       _ttsAudioController.setText(normalized, languageCode: languageCode);
+      _ttsMiniplayerPresenter.setLoadedPassage(state);
       debugPrint(
         '[BibleReader TTS] Texto configurado: ${normalized.length} caracteres, idioma: $languageCode',
       );
     }
   }
 
-  /// Handle TTS play/pause button tap — same logic as devotional TTS widget.
+  /// Logs a play from the page, unless it was left during the awaits before it.
+  void _logBiblePlay() {
+    if (mounted) unawaited(_ttsMiniplayerPresenter.logBiblePlay());
+  }
+
   Future<void> _handleTtsPlayPause(BibleReaderState state) async {
+    final isFirstTap = !_playTapInFlight;
+    _playTapInFlight = true;
+    try {
+      await _toggleTtsPlayback(state, logPlay: isFirstTap);
+    } finally {
+      if (isFirstTap) _playTapInFlight = false;
+    }
+  }
+
+  /// Handle TTS play/pause button tap — same logic as devotional TTS widget.
+  Future<void> _toggleTtsPlayback(
+    BibleReaderState state, {
+    required bool logPlay,
+  }) async {
     final languageCode = state.selectedVersion?.languageCode ??
         ui.PlatformDispatcher.instance.locale.languageCode;
     final ttsState = _ttsAudioController.state.value;
@@ -903,6 +948,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                       '[BibleReader TTS] Reanudando desde pausa (sin reset)',
                     );
                   }
+                  if (logPlay) _logBiblePlay();
                   _ttsAudioController.play();
                 }
               },
@@ -941,6 +987,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         _updateTtsText(state);
       }
       debugPrint('[BibleReader TTS] ▶️ Llamando play()');
+      if (logPlay) _logBiblePlay();
       _ttsAudioController.play();
     }
 
