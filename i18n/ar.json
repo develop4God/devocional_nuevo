@@ -696,7 +696,6 @@
     "no_matches_retry": "لم يتم العثور على تطابقات، يُرجى المحاولة بمصطلحات أخرى.",
     "previous_chapter": "الإصحاح السابق",
     "next_chapter": "الإصحاح التالي",
-    "continuous_play": "المتابعة إلى الإصحاح التالي",
     "select_verse": "اختر آية",
     "total_verses": "{count} آيات متاحة",
     "select_chapter": "اختر إصحاحًا",

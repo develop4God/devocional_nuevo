@@ -398,22 +398,49 @@ void main() {
     expect(find.byType(BibleReaderPage), findsOneWidget);
   });
 
-  testWidgets('stops after the chapter when switched off, also next time', (
+  Future<void> pauseAndDrag(WidgetTester tester, List<double> offsets) async {
+    await tap(tester, find.byIcon(Icons.pause_rounded));
+    for (final dx in offsets) {
+      await tester.drag(find.byType(Slider), Offset(dx, 0));
+      await settle(tester);
+    }
+    await tap(tester, find.byIcon(Icons.play_arrow_rounded));
+  }
+
+  testWidgets('play after dragging to the end while paused goes on', (
     tester,
   ) async {
     await openReader(tester);
-    for (var visit = 1; visit <= 2; visit++) {
-      await pressPlay(tester);
-      final switchFinder = find.byType(Switch);
-      expect(tester.widget<Switch>(switchFinder).value, visit == 1);
-      if (visit == 1) await tap(tester, switchFinder);
+    await pressPlay(tester);
 
-      await finishChapter(tester);
+    await pauseAndDrag(tester, [600]);
 
-      expect(engine.spoken, hasLength(visit));
-      expect(miniplayer, findsNothing);
-      await openReader(tester);
-    }
+    expect(engine.spoken, hasLength(2));
+    expect(engine.spoken.last, contains('500-2'));
+    expect(miniplayer, findsOneWidget);
+  });
+
+  testWidgets('dragging back from the end stays in the chapter',
+      (tester) async {
+    await openReader(tester);
+    await pressPlay(tester);
+
+    await pauseAndDrag(tester, [600, -600]);
+
+    expect(engine.spoken, hasLength(2));
+    expect(engine.spoken.last, contains('500-1'));
+  });
+
+  testWidgets('play after dragging to the end of the last chapter closes', (
+    tester,
+  ) async {
+    await openReader(tester, chapter: 3);
+    await pressPlay(tester);
+
+    await pauseAndDrag(tester, [600]);
+
+    expect(engine.spoken, hasLength(1));
+    expect(miniplayer, findsNothing);
   });
 
   testWidgets('every control of the player fits without scrolling', (

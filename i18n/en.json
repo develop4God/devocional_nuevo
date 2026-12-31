@@ -696,7 +696,6 @@
     "no_matches_retry": "No matches found, please retry with other terms.",
     "previous_chapter": "Previous chapter",
     "next_chapter": "Next chapter",
-    "continuous_play": "Continue to next chapter",
     "select_verse": "Select verse",
     "total_verses": "{count} verses available",
     "select_chapter": "Select chapter",

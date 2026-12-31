@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 class BiblePreferencesService {
   static const String _keyFontSize = 'bible_font_size';
   static const String _keyMarkedVerses = 'bible_marked_verses';
-  static const String _keyContinuousPlay = 'bible_continuous_play';
 
   /// Get the saved font size, defaults to 16.0 (the Normal font size stop)
   Future<double> getFontSize() async {
@@ -16,18 +15,6 @@ class BiblePreferencesService {
   Future<void> saveFontSize(double size) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_keyFontSize, size);
-  }
-
-  /// Whether Bible audio continues with the next chapter, on by default
-  Future<bool> getContinuousPlay() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyContinuousPlay) ?? true;
-  }
-
-  /// Save whether Bible audio continues with the next chapter
-  Future<void> saveContinuousPlay(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyContinuousPlay, enabled);
   }
 
   /// Get the set of marked verses

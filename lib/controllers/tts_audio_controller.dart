@@ -45,6 +45,9 @@ class TtsAudioController {
   /// last chunk so the handler fires normally at the end of playback.
   bool _suppressTtsCompletion = false;
 
+  /// Set by a seek to the end while paused.
+  bool _seekedToEnd = false;
+
   /// Guard against concurrent play() invocations caused by rapid button presses
   /// or stress-test scenarios. A second call while one is already running is
   /// silently dropped instead of corrupting the TTS engine state.
@@ -78,9 +81,9 @@ class TtsAudioController {
   final ValueNotifier<double> playbackRate = ValueNotifier(1.0);
 
   /// Tracks the word being spoken and publishes its global character offset.
-  /// ADDITIVE and decoupled: the controller only forwards raw progress events
-  /// to it and tells it the current segment. Nothing in the playback path reads
-  /// [TtsWordTracker.spokenCharOffset], so it cannot affect play/pause/stop/seek.
+  /// The controller forwards raw progress events to it and tells it the current
+  /// segment. Playback reads [TtsWordTracker.spokenCharOffset] only to resume
+  /// when [waitForEngineCompletion] audio outlasts its estimated time.
   final TtsWordTracker wordTracker = TtsWordTracker();
 
   /// Cadence of the progress timer, and therefore of the position/offset
@@ -301,6 +304,7 @@ class TtsAudioController {
     debugPrint(
       '📝 [TTS Controller] setText llamado con ${text.length} caracteres, idioma: $languageCode',
     );
+    _seekedToEnd = false;
     _fullText = text;
     _currentText = text;
     _languageCode = languageCode; // store for voice application in play()
@@ -374,6 +378,13 @@ class TtsAudioController {
       if (_fullText == null || _fullText!.isEmpty) {
         debugPrint('❌ [TTS Controller] ERROR: No hay texto para reproducir');
         _setStateIfNotDisposed(TtsPlayerState.error);
+        return;
+      }
+
+      if (_seekedToEnd) {
+        _seekedToEnd = false;
+        accumulatedPosition = Duration.zero;
+        _setStateIfNotDisposed(TtsPlayerState.completed);
         return;
       }
 
@@ -788,6 +799,7 @@ class TtsAudioController {
     stopProgressTimer();
     _setNotifierIfNotDisposed(currentPosition, Duration.zero);
     accumulatedPosition = Duration.zero;
+    _seekedToEnd = false;
     wordTracker.reset();
     debugPrint('[TTS Controller] estado actual: ${state.value.toString()}');
   }
@@ -1012,6 +1024,10 @@ class TtsAudioController {
     }
     // The last spoken word no longer says where to resume.
     wordTracker.reset();
+    // While paused, the next play() finishes instead of starting over.
+    _seekedToEnd = state.value == TtsPlayerState.paused &&
+        !wasPlaying &&
+        position >= _fullDuration;
     currentPosition.value = position;
     accumulatedPosition = position;
     if (!wasPlaying) return;

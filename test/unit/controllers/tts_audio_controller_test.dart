@@ -658,5 +658,23 @@ void main() {
 
       expect(controller.state.value, TtsPlayerState.paused);
     });
+
+    test('a drag to the end while loading does not finish a later play',
+        () async {
+      controller.dispose();
+      controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      );
+      controller.setText('Test text');
+      controller.state.value = TtsPlayerState.loading;
+      await controller.seek(controller.totalDuration.value);
+
+      controller.state.value = TtsPlayerState.paused;
+      await controller.play();
+
+      expect(controller.state.value, isNot(TtsPlayerState.completed));
+    });
   });
 }

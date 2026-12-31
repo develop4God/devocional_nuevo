@@ -106,8 +106,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   // cumulative word counts on every playback tick.
   TtsVerseIndexResolver? _cachedVerseResolver;
   List<Map<String, dynamic>>? _cachedVerses;
-  // Whether audio continues with the next chapter; the player has the switch.
-  final ValueNotifier<bool> _continuousPlay = ValueNotifier(true);
   // Chapter whose text is loaded into TTS. The reader may have moved on since.
   ({String? version, int? book, int? chapter})? _spokenChapter;
   // True while the audio was last started by continuous play, not by a tap.
@@ -172,20 +170,12 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       waitForEngineCompletion: true,
       createTts: () => widget.flutterTts ?? FlutterTts(),
     );
-    preferencesService.getContinuousPlay().then((enabled) {
-      if (!_disposed) _continuousPlay.value = enabled;
-    });
     _ttsMiniplayerPresenter = BibleReaderTtsMiniplayerPresenter(
       ttsAudioController: _ttsAudioController,
       analyticsService: getService<IAnalyticsService>(),
       // Delegate voice selector to the single implementation on this page.
       onShowVoiceSelector: (ctx, lang, sampleText) =>
           _showBibleVoiceSelector(ctx, lang, sampleText),
-      continuousPlay: _continuousPlay,
-      onContinuousPlayChanged: (enabled) {
-        _continuousPlay.value = enabled;
-        unawaited(preferencesService.saveContinuousPlay(enabled));
-      },
     );
     // Auto-scroll + current-verse highlight following TTS playback. The
     // highlight maps the playback fraction onto the verse via cumulative word
@@ -283,7 +273,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     _ttsAutoScrollDriver.dispose();
     _ttsMiniplayerPresenter.dispose();
     _ttsAudioController.dispose();
-    _continuousPlay.dispose();
     _controller.dispose();
     _downloadSubscription?.cancel();
     _versionsBloc.close();
@@ -328,6 +317,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       // On completion, go on to the next chapter or close the modal
       // (never on pause/stop/idle).
       if (s == TtsPlayerState.completed) {
+        final chapter = _controller.state;
+        debugPrint(
+          '🔁 [ContinuousPlay] Finished ${chapter.selectedBookName} '
+          '${chapter.selectedChapter}/${chapter.maxChapter} '
+          '(continue: $_canContinueToNextChapter, '
+          'verse actions open: $_bottomSheetOpen, '
+          'spoken chapter on screen: ${_spokenChapter == _chapterOf(chapter)})',
+        );
         if (_canContinueToNextChapter) {
           unawaited(_continueToNextChapter());
         } else {
@@ -367,8 +364,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   /// chapter, and while the actions for selected verses are open.
   bool get _canContinueToNextChapter {
     final state = _controller.state;
-    return _continuousPlay.value &&
-        !_bottomSheetOpen &&
+    return !_bottomSheetOpen &&
         _spokenChapter == _chapterOf(state) &&
         (state.selectedChapter ?? 0) < state.maxChapter;
   }
@@ -378,6 +374,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       await _ttsAudioController.playSettled;
       if (_disposed ||
           _ttsAudioController.state.value != TtsPlayerState.completed) {
+        debugPrint(
+          '🔁 [ContinuousPlay] Cancelled before loading the next chapter '
+          '(${_ttsAudioController.state.value})',
+        );
         return;
       }
       // Loading from here on: the player shows its spinner, play taps don't
@@ -387,7 +387,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
 
       await _controller.goToNextChapter();
       if (_disposed || _ttsAudioController.state.value == TtsPlayerState.idle) {
-        return; // Left or stopped meanwhile.
+        debugPrint('🔁 [ContinuousPlay] Left or stopped while loading');
+        return;
       }
 
       _scrollToTop();
@@ -396,8 +397,13 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       _ttsAudioController.wordTracker.reset();
       _updateTtsText(state);
       if (_spokenChapter != _chapterOf(state)) {
-        await _endContinuousPlay(); // The chapter has no text to read.
+        debugPrint('🔁 [ContinuousPlay] No text to read, ending');
+        await _endContinuousPlay();
       } else if (_ttsAudioController.state.value == TtsPlayerState.loading) {
+        debugPrint(
+          '🔁 [ContinuousPlay] Playing ${state.selectedBookName} '
+          '${state.selectedChapter}',
+        );
         unawaited(_ttsAudioController.play());
       }
       // Otherwise the voice picker paused it: play reads the new chapter.
