@@ -1,6 +1,8 @@
 @Tags(['unit', 'widgets'])
 library;
 
+import 'dart:async';
+
 import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/models/devocional_model.dart';
 import 'package:devocional_nuevo/providers/devocional_provider.dart';
@@ -23,6 +25,20 @@ class MockFlutterTts extends FlutterTts {
   Future<dynamic> speak(String text, {bool focus = false}) async {
     speakCalled = true;
     return 1;
+  }
+}
+
+class _HeardRecordingProvider extends DevocionalProvider {
+  final heard = <String>[];
+
+  @override
+  Future<String> recordDevocionalHeard(
+    String devocionalId,
+    double listenedPercentage,
+    BuildContext context,
+  ) async {
+    heard.add(devocionalId);
+    return 'guardado';
   }
 }
 
@@ -98,6 +114,59 @@ void main() {
     expect(find.byType(TtsPlayerWidget), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow), findsWidgets);
   });
+
+  // The estimated end counts too: only the Bible reader waits for the engine.
+  for (final engineReportsEnd in [true, false]) {
+    testWidgets(
+        'a devotional is heard once when '
+        '${engineReportsEnd ? 'the engine finishes' : 'its estimated time runs out'}',
+        (tester) async {
+      final provider = _HeardRecordingProvider();
+      final controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeNotifierProvider<DevocionalProvider>.value(
+            value: provider,
+            child: Scaffold(
+              body: TtsPlayerWidget(
+                devocional: _makeDevocional(),
+                audioController: controller,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      controller.setText('Texto del devocional');
+      unawaited(controller.play());
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(controller.state.value, TtsPlayerState.playing);
+      expect(provider.heard, isEmpty);
+
+      if (engineReportsEnd) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+          'flutter_tts',
+          const StandardMethodCodec()
+              .encodeMethodCall(const MethodCall('speak.onComplete')),
+          (_) {},
+        );
+      }
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump();
+
+      expect(controller.state.value, TtsPlayerState.completed);
+      expect(provider.heard, ['test_1']);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+      provider.dispose();
+      // Lets timers started by the services run out.
+      await tester.pump(const Duration(minutes: 1));
+    });
+  }
 
   // ── Lifecycle guard tests ──────────────────────────────────────────────────
 

@@ -696,6 +696,7 @@
     "no_matches_retry": "未找到匹配项，请使用不同的搜索词重试。",
     "previous_chapter": "上一章",
     "next_chapter": "下一章",
+    "continuous_play": "继续播放下一章",
     "select_verse": "选择经文",
     "total_verses": "可用{count}节",
     "select_chapter": "选择章",

@@ -43,6 +43,11 @@ class TtsMiniplayerModal extends StatefulWidget {
   final VoidCallback onCycleRate;
   final VoidCallback onVoiceSelector;
 
+  /// State of the "continue to next chapter" switch. The switch is only shown
+  /// when this and [onContinuousPlayChanged] are given.
+  final ValueListenable<bool>? continuousPlayListenable;
+  final ValueChanged<bool>? onContinuousPlayChanged;
+
   // Debug
   final bool debug;
 
@@ -58,6 +63,8 @@ class TtsMiniplayerModal extends StatefulWidget {
     required this.onTogglePlay,
     required this.onCycleRate,
     required this.onVoiceSelector,
+    this.continuousPlayListenable,
+    this.onContinuousPlayChanged,
     this.debug = false,
   });
 
@@ -264,7 +271,11 @@ class _TtsMiniplayerModalState extends State<TtsMiniplayerModal>
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              if (widget.continuousPlayListenable != null &&
+                  widget.onContinuousPlayChanged != null)
+                _buildContinuousPlaySwitch(theme)
+              else
+                const SizedBox(height: 24),
 
               // Play/Pause button
               _buildPlayPauseButton(context, colorScheme, snapshot),
@@ -280,6 +291,32 @@ class _TtsMiniplayerModalState extends State<TtsMiniplayerModal>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildContinuousPlaySwitch(ThemeData theme) {
+    return MergeSemantics(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              'bible.continuous_play'.tr(),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ValueListenableBuilder<bool>(
+            valueListenable: widget.continuousPlayListenable!,
+            builder: (context, enabled, _) => Switch(
+              value: enabled,
+              onChanged: widget.onContinuousPlayChanged,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -696,6 +696,7 @@
     "no_matches_retry": "No se encontraron coincidencias, por favor reintenta con otros términos.",
     "previous_chapter": "Capítulo anterior",
     "next_chapter": "Siguiente capítulo",
+    "continuous_play": "Continuar con el siguiente capítulo",
     "select_verse": "Seleccionar versículo",
     "total_verses": "{count} versículos disponibles",
     "select_chapter": "Seleccionar capítulo",

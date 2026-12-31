@@ -9,6 +9,17 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
+    group('Continuous Play', () {
+      test('should be on when nothing is saved', () async {
+        expect(await BiblePreferencesService().getContinuousPlay(), isTrue);
+      });
+
+      test('should save and retrieve the choice', () async {
+        await BiblePreferencesService().saveContinuousPlay(false);
+        expect(await BiblePreferencesService().getContinuousPlay(), isFalse);
+      });
+    });
+
     group('Font Size', () {
       test('should return default font size when none saved', () async {
         final service = BiblePreferencesService();

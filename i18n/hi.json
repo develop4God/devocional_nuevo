@@ -696,6 +696,7 @@
     "no_matches_retry": "कोई मिलान नहीं मिला, कृपया अन्य शब्दों के साथ पुनः प्रयास करें।",
     "previous_chapter": "पिछला अध्याय",
     "next_chapter": "अगला अध्याय",
+    "continuous_play": "अगले अध्याय पर जारी रखें",
     "select_verse": "पद चुनें",
     "total_verses": "{count} पद उपलब्ध",
     "select_chapter": "अध्याय चुनें",

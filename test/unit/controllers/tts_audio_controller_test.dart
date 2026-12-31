@@ -636,5 +636,27 @@ void main() {
         reason: 'After reattachTts() our handlers must receive events again',
       );
     });
+
+    test('a voice sample that ends during a pause completes nothing', () async {
+      controller.dispose();
+      controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      );
+      controller.setText('Test text');
+      await controller.play();
+      await controller.pause();
+
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        'flutter_tts',
+        const StandardMethodCodec()
+            .encodeMethodCall(const MethodCall('speak.onComplete')),
+        (_) {},
+      );
+
+      expect(controller.state.value, TtsPlayerState.paused);
+    });
   });
 }

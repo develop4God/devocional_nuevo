@@ -696,6 +696,7 @@
     "no_matches_retry": "一致する結果が見つかりません。別の検索語句で再試行してください。",
     "previous_chapter": "前の章",
     "next_chapter": "次の章",
+    "continuous_play": "次の章を続けて再生",
     "select_verse": "節を選択",
     "total_verses": "{count}節が利用可能",
     "select_chapter": "章を選択",

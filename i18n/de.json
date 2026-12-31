@@ -696,6 +696,7 @@
     "no_matches_retry": "Keine Treffer gefunden, bitte versuche es mit anderen Begriffen.",
     "previous_chapter": "Vorheriges Kapitel",
     "next_chapter": "Nächstes Kapitel",
+    "continuous_play": "Mit dem nächsten Kapitel fortfahren",
     "select_verse": "Vers auswählen",
     "total_verses": "{count} Verse verfügbar",
     "select_chapter": "Kapitel auswählen",

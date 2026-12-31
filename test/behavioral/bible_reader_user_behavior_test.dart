@@ -208,6 +208,9 @@ void main() {
 
       // Mock BiblePreferencesService calls
       when(
+        () => mockPreferencesService.getContinuousPlay(),
+      ).thenAnswer((_) async => true);
+      when(
         () => mockPreferencesService.getFontSize(),
       ).thenAnswer((_) async => 18.0);
       when(
