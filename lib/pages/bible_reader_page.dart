@@ -403,6 +403,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     });
   }
 
+  /// Whether a follow-up grid may open after a load: false once the user has
+  /// left the page or opened another dialog or sheet over it.
+  bool get _canChainPicker =>
+      mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
   Future<void> _showVerseGridSelector() async {
     final state = _controller.state;
     if (state.selectedBookName == null || state.selectedChapter == null) return;
@@ -430,7 +435,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
   }
 
-  Future<void> _showChapterGridSelector() async {
+  Future<void> _showChapterGridSelector({
+    bool openVerseGridAfter = false,
+  }) async {
     final state = _controller.state;
     if (state.selectedBookName == null) return;
 
@@ -448,6 +455,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
             Navigator.of(context).pop();
             await _controller.selectChapter(chapterNumber);
             _scrollToTop(); // Always scroll to top after chapter change
+            if (!openVerseGridAfter || !_canChainPicker) return;
+            await _showVerseGridSelector();
           },
         );
       },
@@ -465,6 +474,13 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           onBookSelected: (book) async {
             await _controller.selectBook(book);
             _scrollToTop();
+            if (!_canChainPicker) return;
+            // Read after loading: a one-chapter book has nothing to pick.
+            if (_controller.state.maxChapter == 1) {
+              await _showVerseGridSelector();
+            } else {
+              await _showChapterGridSelector(openVerseGridAfter: true);
+            }
           },
         );
       },

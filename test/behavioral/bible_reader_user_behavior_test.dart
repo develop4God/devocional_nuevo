@@ -1,6 +1,8 @@
 @Tags(['behavioral', 'pages', 'notes'])
 library;
 
+import 'dart:async';
+
 import 'package:bible_reader_core/bible_reader_core.dart';
 import 'package:devocional_nuevo/blocs/bible_note_bloc.dart';
 import 'package:devocional_nuevo/blocs/bible_note_event.dart';
@@ -11,6 +13,9 @@ import 'package:devocional_nuevo/repositories/i_bible_notes_repository.dart';
 import 'package:devocional_nuevo/repositories/bible_version_repository.dart';
 import 'package:devocional_nuevo/repositories/i_bible_version_repository.dart';
 import 'package:devocional_nuevo/models/bible_note.dart';
+import 'package:devocional_nuevo/widgets/bible/bible_chapter_grid_selector.dart';
+import 'package:devocional_nuevo/widgets/bible/bible_book_selector_dialog.dart';
+import 'package:devocional_nuevo/widgets/bible/bible_verse_grid_selector.dart';
 import 'package:devocional_nuevo/widgets/bible/bible_note_modal.dart';
 import 'package:devocional_nuevo/widgets/bible/bible_note_viewer.dart';
 import 'package:devocional_nuevo/widgets/bible/bible_reader_drawer.dart';
@@ -222,7 +227,14 @@ void main() {
       WidgetTester tester, {
       ({String bookName, int chapter, int verse})? initialReference,
       List<BibleNote> notes = const [],
+      bool pushed = false,
     }) async {
+      final page = BibleReaderPage(
+        versions: mockVersions,
+        readerService: mockReaderService,
+        preferencesService: mockPreferencesService,
+        initialReference: initialReference,
+      );
       await tester.pumpWidget(
         MultiBlocProvider(
           providers: [
@@ -237,22 +249,310 @@ void main() {
           // main.dart's tree — otherwise a modal route opened from within
           // another modal route (viewer -> editor) lands as a sibling route
           // without these ancestors, throwing ProviderNotFoundException.
-          child: MaterialApp(
-            home: BibleReaderPage(
-              versions: mockVersions,
-              readerService: mockReaderService,
-              preferencesService: mockPreferencesService,
-              initialReference: initialReference,
-            ),
-          ),
+          child: MaterialApp(home: pushed ? const Scaffold() : page),
         ),
       );
+      if (pushed) {
+        unawaited(
+          tester.state<NavigatorState>(find.byType(Navigator)).push(
+                MaterialPageRoute<void>(builder: (_) => page),
+              ),
+        );
+      }
       // First pump to let initState run
       await tester.pump();
       // Second pump to let BibleReaderController.initialize finish (it's async)
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
     }
+
+    group('book picker auto-opens chapter and verse grids', () {
+      Map<String, dynamic> book(int number, String short, String long) =>
+          <String, dynamic>{
+            'book_number': number,
+            'short_name': short,
+            'long_name': long,
+          };
+
+      List<Map<String, dynamic>> verseRows(String label, int count) => [
+            for (var v = 1; v <= count; v++)
+              <String, dynamic>{
+                'verse': v,
+                'text': '$label verse $v. ${'A long line of text. ' * 6}',
+              },
+          ];
+
+      /// Exodus has 3 chapters (chapter 1: 10 verses, chapter 2: 30);
+      /// Obadiah has a single chapter of 21 verses.
+      setUp(() {
+        when(() => mockDbService.getAllBooks()).thenAnswer(
+          (_) async => [
+            book(1, 'GN', 'Génesis'),
+            book(2, 'EX', 'Éxodo'),
+            book(31, 'OB', 'Abdías'),
+          ],
+        );
+        when(() => mockDbService.getMaxChapter(2)).thenAnswer((_) async => 3);
+        when(() => mockDbService.getMaxChapter(31)).thenAnswer((_) async => 1);
+        when(() => mockDbService.getChapterVerses(2, 1))
+            .thenAnswer((_) async => verseRows('Exodus one', 10));
+        when(() => mockDbService.getChapterVerses(2, 2))
+            .thenAnswer((_) async => verseRows('Exodus two', 30));
+        when(() => mockDbService.getChapterVerses(31, 1))
+            .thenAnswer((_) async => verseRows('Obadiah', 21));
+      });
+
+      final chapterGrid = find.byType(BibleChapterGridSelector);
+      final verseGrid = find.byType(BibleVerseGridSelector);
+
+      Finder verseText(String text) =>
+          find.textContaining(text, findRichText: true);
+
+      Future<void> pickBook(WidgetTester tester, String longName) async {
+        tester
+            .widget<BibleReaderSelectorBar>(find.byType(BibleReaderSelectorBar))
+            .onBookTap();
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BibleBookSelectorDialog),
+            matching: find.text(longName),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tapNumber(
+        WidgetTester tester,
+        Finder grid,
+        int number,
+      ) async {
+        await tester.tap(
+          find.descendant(of: grid, matching: find.text('$number')),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> closeGrid(WidgetTester tester, Finder grid) async {
+        await tester.tap(
+          find.descendant(of: grid, matching: find.byIcon(Icons.close)),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('picking a book opens its chapter grid once it is loaded', (
+        tester,
+      ) async {
+        final load = Completer<List<Map<String, dynamic>>>();
+        when(() => mockDbService.getChapterVerses(2, 1))
+            .thenAnswer((_) => load.future);
+        await pumpBiblePage(tester);
+
+        await pickBook(tester, 'Éxodo');
+        expect(chapterGrid, findsNothing);
+
+        load.complete(verseRows('Exodus one', 10));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<BibleChapterGridSelector>(chapterGrid).totalChapters,
+          3,
+        );
+      });
+
+      testWidgets('picking a chapter opens the verse grid of that chapter', (
+        tester,
+      ) async {
+        final load = Completer<List<Map<String, dynamic>>>();
+        when(() => mockDbService.getChapterVerses(2, 2))
+            .thenAnswer((_) => load.future);
+        await pumpBiblePage(tester);
+        await pickBook(tester, 'Éxodo');
+
+        await tester.tap(
+          find.descendant(of: chapterGrid, matching: find.text('2')),
+        );
+        // pump(), not pumpAndSettle(): the loading Lottie repeats forever.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(verseGrid, findsNothing);
+
+        load.complete(verseRows('Exodus two', 30));
+        await tester.pumpAndSettle();
+
+        final grid = tester.widget<BibleVerseGridSelector>(verseGrid);
+        expect(grid.totalVerses, 30);
+        expect(grid.chapterNumber, 2);
+      });
+
+      testWidgets('picking a verse selects it and scrolls the list to it', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester);
+        await pickBook(tester, 'Éxodo');
+        await tapNumber(tester, chapterGrid, 2);
+        expect(verseText('Exodus two verse 25.'), findsNothing);
+
+        await tapNumber(tester, verseGrid, 25);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        // Catch a late jump back to the top.
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+
+        expect(verseGrid, findsNothing);
+        expect(verseText('Exodus two verse 25.'), findsOneWidget);
+        tester
+            .widget<BibleReaderSelectorBar>(find.byType(BibleReaderSelectorBar))
+            .onVerseTap();
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<BibleVerseGridSelector>(verseGrid).selectedVerse,
+          25,
+        );
+      });
+
+      testWidgets('dismissing the chapter grid keeps the loaded book', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester);
+        await pickBook(tester, 'Éxodo');
+
+        await closeGrid(tester, chapterGrid);
+
+        expect(verseGrid, findsNothing);
+        expect(verseText('Exodus one verse 1.'), findsOneWidget);
+      });
+
+      testWidgets('dismissing the verse grid keeps the loaded chapter', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester);
+        await pickBook(tester, 'Éxodo');
+        await tapNumber(tester, chapterGrid, 2);
+
+        await closeGrid(tester, verseGrid);
+
+        expect(verseText('Exodus two verse 1.'), findsOneWidget);
+      });
+
+      testWidgets('a one-chapter book goes straight to the verse grid', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester);
+
+        await pickBook(tester, 'Abdías');
+
+        expect(chapterGrid, findsNothing);
+        expect(
+          tester.widget<BibleVerseGridSelector>(verseGrid).totalVerses,
+          21,
+        );
+      });
+
+      testWidgets('the chapter button alone does not open the verse grid', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester);
+        await pickBook(tester, 'Éxodo');
+        await closeGrid(tester, chapterGrid);
+        tester
+            .widget<BibleReaderSelectorBar>(find.byType(BibleReaderSelectorBar))
+            .onChapterTap();
+        await tester.pumpAndSettle();
+
+        await tapNumber(tester, chapterGrid, 2);
+
+        expect(verseGrid, findsNothing);
+        expect(chapterGrid, findsNothing);
+        expect(verseText('Exodus two verse 1.'), findsOneWidget);
+      });
+
+      /// Picks Éxodo (and chapter 2 for the chapter step) with that load held.
+      Future<Completer<List<Map<String, dynamic>>>> holdLoad(
+        WidgetTester tester,
+        int chapter, {
+        bool pushed = false,
+      }) async {
+        final load = Completer<List<Map<String, dynamic>>>();
+        when(() => mockDbService.getChapterVerses(2, chapter))
+            .thenAnswer((_) => load.future);
+        await pumpBiblePage(tester, pushed: pushed);
+        await pickBook(tester, 'Éxodo');
+        if (chapter == 2) {
+          await tester.tap(
+            find.descendant(of: chapterGrid, matching: find.text('2')),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+        return load;
+      }
+
+      for (final (step, chapter) in [('book', 1), ('chapter', 2)]) {
+        testWidgets('going back while the $step loads opens no grid', (
+          tester,
+        ) async {
+          final load = await holdLoad(tester, chapter, pushed: true);
+
+          tester.state<NavigatorState>(find.byType(Navigator)).pop();
+          await tester.pump();
+          // The page is still mounted: its exit transition is running.
+          expect(find.byType(BibleReaderPage), findsOneWidget);
+          load.complete(verseRows('Late', 5));
+          await tester.pumpAndSettle();
+
+          expect(chapterGrid, findsNothing);
+          expect(verseGrid, findsNothing);
+        });
+
+        testWidgets(
+          'a dialog opened while the $step loads gets no grid on top',
+          (tester) async {
+            final load = await holdLoad(tester, chapter);
+
+            tester
+                .widget<BibleReaderSelectorBar>(
+                  find.byType(BibleReaderSelectorBar),
+                )
+                .onBookTap();
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            load.complete(verseRows('Late', 5));
+            await tester.pumpAndSettle();
+
+            expect(find.byType(BibleBookSelectorDialog), findsOneWidget);
+            expect(chapterGrid, findsNothing);
+            expect(verseGrid, findsNothing);
+          },
+        );
+      }
+
+      for (final (step, chapter) in [('book', 1), ('chapter', 2)]) {
+        testWidgets('leaving the page while the $step loads does not throw', (
+          tester,
+        ) async {
+          final load = Completer<List<Map<String, dynamic>>>();
+          when(() => mockDbService.getChapterVerses(2, chapter))
+              .thenAnswer((_) => load.future);
+          await pumpBiblePage(tester);
+          await pickBook(tester, 'Éxodo');
+          if (step == 'chapter') {
+            await tester.tap(
+              find.descendant(of: chapterGrid, matching: find.text('2')),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+          }
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          load.complete(verseRows('Late', 5));
+          await tester.pump(const Duration(milliseconds: 200));
+
+          expect(tester.takeException(), isNull);
+        });
+      }
+    });
 
     testWidgets(
       'BibleReaderPage displays verses and allows font size adjustment',
