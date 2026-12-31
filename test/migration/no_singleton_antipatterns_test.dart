@@ -646,6 +646,14 @@ void main() {
           ? content.substring(methodStart, methodEnd)
           : '';
 
+      // Fails if the play/pause logic moves out of the scanned method, which
+      // would leave the check below with nothing to look at.
+      expect(
+        methodBody,
+        contains('= _voiceSettingsService;'),
+        reason: '_handleTtsPlayPause must contain the play/pause logic',
+      );
+
       expect(
         methodBody.contains('getService<VoiceSettingsService>()'),
         isFalse,

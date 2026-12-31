@@ -22,6 +22,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_helpers.dart';
 import '../helpers/widget_pump_helper.dart';
@@ -45,7 +46,9 @@ class MockBibleNoteBloc extends Mock implements BibleNoteBloc {
 
 class RecordingAnalyticsService extends FakeAnalyticsService {
   final bibleOpens = <(String?, String?, int?)>[];
+  final passageSelects = <(String?, String?, int?)>[];
   final ttsBiblePlays = <(String?, String?, int?)>[];
+  int devotionalPlays = 0;
 
   /// How the Bible log calls should fail, if at all.
   Future<void> Function() result = () async {};
@@ -55,6 +58,19 @@ class RecordingAnalyticsService extends FakeAnalyticsService {
     bibleOpens.add((translation, book, chapter));
     return result();
   }
+
+  @override
+  Future<void> logBiblePassageSelect({
+    String? translation,
+    String? book,
+    int? chapter,
+  }) {
+    passageSelects.add((translation, book, chapter));
+    return result();
+  }
+
+  @override
+  Future<void> logTtsPlay() async => devotionalPlays++;
 
   @override
   Future<void> logTtsBiblePlay({
@@ -77,6 +93,15 @@ class ControllableBibleDbService extends FakeBibleDbService {
     await gate?.future;
     return noBooks ? [] : await super.getAllBooks();
   }
+}
+
+/// The same books as [FakeBibleDbService], named the way an English Bible does.
+class EnglishNamesBibleDbService extends FakeBibleDbService {
+  @override
+  Future<List<Map<String, dynamic>>> getAllBooks() async => [
+        {'book_number': 470, 'short_name': 'John', 'long_name': 'John'},
+        {'book_number': 10, 'short_name': 'Gen', 'long_name': 'Genesis'},
+      ];
 }
 
 class FakeBibleDbService extends Fake implements BibleDbService {
@@ -114,7 +139,16 @@ class FakeBibleDbService extends Fake implements BibleDbService {
       [];
 
   @override
-  Future<List<Map<String, dynamic>>> searchVerses(String query) async => [];
+  Future<List<Map<String, dynamic>>> searchVerses(String query) async => [
+        {
+          'book_number': 10,
+          'short_name': 'Gn',
+          'long_name': 'Génesis',
+          'chapter': 7,
+          'verse': 1,
+          'text': 'Verse 1 text',
+        },
+      ];
 
   @override
   Future<Map<String, dynamic>?> getVerse({
@@ -408,11 +442,116 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets('logs bible_open once with the loaded position',
-        (tester) async {
+    testWidgets('logs bible_open without the default page nobody chose', (
+      tester,
+    ) async {
+      await openReader(tester);
+      // The default page is now the saved position; it is still nobody's pick.
+      await tester.pumpWidget(const SizedBox());
       await openReader(tester);
 
-      expect(analytics.bibleOpens, [('RVR1960', 'Jn', 1)]);
+      expect(analytics.bibleOpens, [
+        ('RVR1960', null, null),
+        ('RVR1960', null, null),
+      ]);
+      expect(analytics.passageSelects, isEmpty);
+    });
+
+    testWidgets('logs bible_open with the position the user left off at', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await tapAndSettle(tester, find.byTooltip('bible.next_chapter'));
+      analytics.bibleOpens.clear();
+
+      await tester.pumpWidget(const SizedBox());
+      await openReader(tester);
+
+      expect(analytics.bibleOpens, [('RVR1960', '470', 2)]);
+    });
+
+    testWidgets('logs the book, then the chapter, that the user picks', (
+      tester,
+    ) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.text('Juan').first);
+      await tapAndSettle(tester, find.text('Génesis').last);
+      expect(analytics.passageSelects, [('RVR1960', '10', null)]);
+
+      await tapAndSettle(tester, find.byIcon(Icons.format_list_numbered).first);
+      await tapAndSettle(tester, find.text('5'));
+      expect(analytics.passageSelects, [
+        ('RVR1960', '10', null),
+        ('RVR1960', '10', 5),
+      ]);
+      expect(find.text('Génesis 5'), findsWidgets);
+    });
+
+    testWidgets('logs the passage of a tapped search result', (tester) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byIcon(Icons.search));
+      await tester.enterText(find.byType(TextField), 'verse');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      await tapAndSettle(tester, find.text('Génesis 7:1'));
+
+      expect(analytics.passageSelects, [('RVR1960', '10', 7)]);
+    });
+
+    testWidgets('logs a reference typed in the search, not a closed search', (
+      tester,
+    ) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byIcon(Icons.search));
+      await tapAndSettle(tester, find.byTooltip('bible.close'));
+      expect(analytics.passageSelects, isEmpty);
+
+      await tapAndSettle(tester, find.byIcon(Icons.search));
+      await tester.enterText(find.byType(TextField), 'Juan 4');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      await tapAndSettle(tester, find.byTooltip('bible.close'));
+
+      expect(analytics.passageSelects, [('RVR1960', '470', 4)]);
+    });
+
+    testWidgets('does not log a pick when paging to the next chapter', (
+      tester,
+    ) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byTooltip('bible.next_chapter'));
+
+      expect(find.text('Juan 2'), findsWidgets);
+      expect(analytics.passageSelects, isEmpty);
+    });
+
+    testWidgets('logs the same book value whatever the Bible calls the book', (
+      tester,
+    ) async {
+      otherVersion.service = EnglishNamesBibleDbService();
+
+      for (final (version, bookName) in [
+        (testVersion, 'Jn'),
+        (otherVersion, 'John'),
+      ]) {
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(createWidgetUnderTest(
+          versions: [version],
+          initialReference: (bookName: bookName, chapter: 3, verse: 1),
+        ));
+        await waitForReader(tester);
+        await settle(tester);
+        await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester);
+      }
+
+      expect(analytics.bibleOpens, [('RVR1960', '470', 3), ('KJV', '470', 3)]);
+      expect(analytics.ttsBiblePlays, analytics.bibleOpens);
     });
 
     testWidgets('logs bible_open with the initialReference destination', (
@@ -423,7 +562,7 @@ void main() {
         initialReference: (bookName: 'Jn', chapter: 3, verse: 2),
       );
 
-      expect(analytics.bibleOpens, [('RVR1960', 'Jn', 3)]);
+      expect(analytics.bibleOpens, [('RVR1960', '470', 3)]);
     });
 
     testWidgets('does not log bible_open again on chapter change or rebuild', (
@@ -471,15 +610,15 @@ void main() {
       await openReader(tester);
 
       await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
-      expect(analytics.ttsBiblePlays, [('RVR1960', 'Jn', 1)]);
+      expect(analytics.ttsBiblePlays, [('RVR1960', '470', 1)]);
 
       await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
       expect(analytics.ttsBiblePlays, hasLength(1));
 
       await tapAndSettle(tester, find.byIcon(Icons.play_arrow_rounded));
       expect(analytics.ttsBiblePlays, [
-        ('RVR1960', 'Jn', 1),
-        ('RVR1960', 'Jn', 1),
+        ('RVR1960', '470', 1),
+        ('RVR1960', '470', 1),
       ]);
     });
 
@@ -494,7 +633,7 @@ void main() {
       expect(analytics.ttsBiblePlays, isEmpty);
 
       await tapAndSettle(tester, find.text('app.skip'));
-      expect(analytics.ttsBiblePlays, [('RVR1960', 'Jn', 1)]);
+      expect(analytics.ttsBiblePlays, [('RVR1960', '470', 1)]);
     });
 
     testWidgets('does not log bible_open when the visit is already logged', (
@@ -524,8 +663,8 @@ void main() {
       await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
 
       expect(analytics.ttsBiblePlays, [
-        ('RVR1960', 'Jn', 1),
-        ('RVR1960', 'Jn', 1),
+        ('RVR1960', '470', 1),
+        ('RVR1960', '470', 1),
       ]);
     });
 
@@ -543,6 +682,56 @@ void main() {
       await settle(tester);
 
       expect(analytics.ttsBiblePlays, hasLength(1));
+    });
+
+    // The next two tests hold play() at its first engine call: it has accepted
+    // the first tap but has not reached the loading state yet.
+    testWidgets('logs once when the page is tapped again as play() starts', (
+      tester,
+    ) async {
+      await openReader(tester);
+      final gate = Completer<dynamic>();
+      when(() => mockTts.awaitSpeakCompletion(any()))
+          .thenAnswer((_) => gate.future);
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      gate.complete(1);
+      await settle(tester);
+
+      expect(analytics.ttsBiblePlays, hasLength(1));
+    });
+
+    testWidgets('logs a quick double tap on the miniplayer once', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
+      analytics.ttsBiblePlays.clear();
+      final gate = Completer<dynamic>();
+      when(() => mockTts.awaitSpeakCompletion(any()))
+          .thenAnswer((_) => gate.future);
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow_rounded));
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow_rounded));
+      gate.complete(1);
+      await settle(tester);
+
+      expect(analytics.ttsBiblePlays, hasLength(1));
+    });
+
+    testWidgets('does not count Bible audio as a devotional play', (
+      tester,
+    ) async {
+      await openReader(tester);
+
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
+      await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
+      await tapAndSettle(tester, find.byIcon(Icons.play_arrow_rounded));
+
+      expect(analytics.ttsBiblePlays, hasLength(2));
+      expect(analytics.devotionalPlays, 0);
     });
 
     // The two unmount tests resume from pause: a first play would hit the
@@ -600,9 +789,17 @@ void main() {
       ('throws', () => throw StateError('analytics down')),
       ('fails asynchronously', () => Future.error(StateError('analytics'))),
     ]) {
-      testWidgets('playback starts when analytics $name', (tester) async {
+      testWidgets('picking and playing work when analytics $name', (
+        tester,
+      ) async {
         analytics.result = failure;
         await openReader(tester);
+
+        await tapAndSettle(tester, find.byTooltip('bible.next_chapter'));
+        await tapAndSettle(tester, find.text('Juan').first);
+        await tapAndSettle(tester, find.text('Génesis').last);
+        expect(find.text('Génesis 1'), findsWidgets);
+        expect(analytics.passageSelects, hasLength(1));
 
         await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
 

@@ -128,16 +128,7 @@ class BibleReaderTtsMiniplayerPresenter {
                             if (state == TtsPlayerState.playing) {
                               ttsAudioController.pause();
                             } else {
-                              // Use injected service — no inline getService<> call.
-                              try {
-                                _analyticsService.logTtsPlay();
-                              } catch (e) {
-                                debugPrint(
-                                  '❌ Error logging TTS play analytics: $e',
-                                );
-                              }
-                              unawaited(logBiblePlay());
-                              ttsAudioController.play();
+                              playAndLog();
                             }
                           },
                           onCycleRate: () async {
@@ -228,14 +219,21 @@ class BibleReaderTtsMiniplayerPresenter {
   void setLoadedPassage(BibleReaderState state) {
     _loadedPassage = (
       translation: state.selectedVersion?.name,
-      book: state.selectedBookName,
+      book: state.selectedBookNumber?.toString(),
       chapter: state.selectedChapter,
     );
   }
 
-  /// Logs a user-initiated Bible audio start or resume. Never throws, so
-  /// analytics failures cannot block playback.
-  Future<void> logBiblePlay() async {
+  /// Starts or resumes Bible audio on a user tap and logs it once: a tap that
+  /// the controller would drop (quick double tap, page already left) is not
+  /// logged.
+  void playAndLog() {
+    if (ttsAudioController.acceptsPlay) unawaited(_logBiblePlay());
+    ttsAudioController.play();
+  }
+
+  /// Never throws, so analytics failures cannot block playback.
+  Future<void> _logBiblePlay() async {
     final passage = _loadedPassage;
     if (passage == null) return;
     try {

@@ -112,9 +112,6 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   // cumulative word counts on every playback tick.
   TtsVerseIndexResolver? _cachedVerseResolver;
   List<Map<String, dynamic>>? _cachedVerses;
-  // True while a play/pause tap is being handled, so a quick second tap is not
-  // logged as another play.
-  bool _playTapInFlight = false;
   // Guards addPostFrameCallback callbacks after dispose().
   bool _disposed = false;
   // Set while an initialReference scroll-into-view is still owed, so the
@@ -254,14 +251,34 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   Future<void> _logBibleOpen() async {
     if (_disposed || !widget.logOpen) return;
     final state = _controller.state;
+    // The reader opens on the first book, chapter 1, until the user moves, and
+    // that page is then saved like any other. It says nothing about what they
+    // chose to read, so it is not reported.
+    final isDefaultPage = state.selectedChapter == 1 &&
+        state.books.isNotEmpty &&
+        state.selectedBookNumber == state.books.first['book_number'];
     try {
       await _analyticsService.logBibleOpen(
         translation: state.selectedVersion?.name,
-        book: state.selectedBookName,
-        chapter: state.selectedChapter,
+        book: isDefaultPage ? null : state.selectedBookNumber?.toString(),
+        chapter: isDefaultPage ? null : state.selectedChapter,
       );
     } catch (e) {
       debugPrint('[BibleReaderPage] Error logging bible_open: $e');
+    }
+  }
+
+  /// Logs a passage the user chose, as opposed to the page the reader opened
+  /// on. [chapter] is null when only the book was chosen.
+  Future<void> _logPassageSelect({int? bookNumber, int? chapter}) async {
+    try {
+      await _analyticsService.logBiblePassageSelect(
+        translation: _controller.state.selectedVersion?.name,
+        book: bookNumber?.toString(),
+        chapter: chapter,
+      );
+    } catch (e) {
+      debugPrint('[BibleReaderPage] Error logging bible_passage_select: $e');
     }
   }
 
@@ -472,6 +489,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           ),
           onChapterSelected: (chapterNumber) async {
             Navigator.of(context).pop();
+            unawaited(_logPassageSelect(
+              bookNumber: state.selectedBookNumber,
+              chapter: chapterNumber,
+            ));
             await _controller.selectChapter(chapterNumber);
             _scrollToTop(); // Always scroll to top after chapter change
           },
@@ -489,6 +510,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           books: state.books,
           selectedBookName: state.selectedBookName,
           onBookSelected: (book) async {
+            unawaited(
+              _logPassageSelect(bookNumber: book['book_number'] as int?),
+            );
             await _controller.selectBook(book);
             _scrollToTop();
           },
@@ -497,8 +521,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
   }
 
-  void _showSearchOverlay() {
-    showDialog(
+  Future<void> _showSearchOverlay() async {
+    final before = _controller.state;
+    await showDialog(
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.transparent,
@@ -510,6 +535,15 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         );
       },
     );
+    // A search moves the reader through a tapped result or a typed reference.
+    final after = _controller.state;
+    if (after.selectedBookNumber != before.selectedBookNumber ||
+        after.selectedChapter != before.selectedChapter) {
+      await _logPassageSelect(
+        bookNumber: after.selectedBookNumber,
+        chapter: after.selectedChapter,
+      );
+    }
   }
 
   void _onVerseTap(int verseNumber) {
@@ -868,26 +902,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     }
   }
 
-  /// Logs a play from the page, unless it was left during the awaits before it.
-  void _logBiblePlay() {
-    if (mounted) unawaited(_ttsMiniplayerPresenter.logBiblePlay());
-  }
-
-  Future<void> _handleTtsPlayPause(BibleReaderState state) async {
-    final isFirstTap = !_playTapInFlight;
-    _playTapInFlight = true;
-    try {
-      await _toggleTtsPlayback(state, logPlay: isFirstTap);
-    } finally {
-      if (isFirstTap) _playTapInFlight = false;
-    }
-  }
-
   /// Handle TTS play/pause button tap — same logic as devotional TTS widget.
-  Future<void> _toggleTtsPlayback(
-    BibleReaderState state, {
-    required bool logPlay,
-  }) async {
+  Future<void> _handleTtsPlayPause(BibleReaderState state) async {
     final languageCode = state.selectedVersion?.languageCode ??
         ui.PlatformDispatcher.instance.locale.languageCode;
     final ttsState = _ttsAudioController.state.value;
@@ -948,8 +964,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                       '[BibleReader TTS] Reanudando desde pausa (sin reset)',
                     );
                   }
-                  if (logPlay) _logBiblePlay();
-                  _ttsAudioController.play();
+                  _ttsMiniplayerPresenter.playAndLog();
                 }
               },
             ),
@@ -987,8 +1002,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         _updateTtsText(state);
       }
       debugPrint('[BibleReader TTS] ▶️ Llamando play()');
-      if (logPlay) _logBiblePlay();
-      _ttsAudioController.play();
+      _ttsMiniplayerPresenter.playAndLog();
     }
 
     debugPrint('[BibleReader TTS] ========== FIN HANDLE PLAY/PAUSE ==========');

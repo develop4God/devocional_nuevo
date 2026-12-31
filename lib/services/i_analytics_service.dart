@@ -121,6 +121,15 @@ abstract class IAnalyticsService {
   /// Event name: `bible_open`
   Future<void> logBibleOpen({String? translation, String? book, int? chapter});
 
+  /// Log a Bible book or chapter the reader chose themselves
+  ///
+  /// Event name: `bible_passage_select`
+  Future<void> logBiblePassageSelect({
+    String? translation,
+    String? book,
+    int? chapter,
+  });
+
   /// Log TTS Bible Play button press event
   ///
   /// Event name: `tts_bible_play`
