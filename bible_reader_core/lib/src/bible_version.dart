@@ -45,6 +45,10 @@ class BibleVersion {
   /// asset.
   bool get isRemote => remoteUrl != null;
 
+  /// Short code of this version, the same on every device and unique per
+  /// language, e.g. `RVR1960_es`. [name] is only for display.
+  String get code => dbFileName.replaceFirst('.SQLite3', '');
+
   BibleVersion copyWith({
     String? name,
     String? language,

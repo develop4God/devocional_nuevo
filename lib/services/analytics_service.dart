@@ -477,9 +477,13 @@ class AnalyticsService implements IAnalyticsService {
   ///
   /// Event name: `bible_open`
   /// Parameters:
-  /// - `translation`: Bible translation used (e.g., 'RVR1960', 'NASB')
-  /// - `book`: Book name (optional, e.g., 'John', 'Romans')
+  /// - `translation`: Bible version code (e.g., 'RVR1960_es', 'KJV_en')
+  /// - `book`: Bible database `book_number` as text (optional, e.g., '500' for
+  ///   John), the same in every translation and language
   /// - `chapter`: Chapter number (optional)
+  ///
+  /// `book` and `chapter` are left out when the reader opened on the default
+  /// first page, which the user did not choose.
   @override
   Future<void> logBibleOpen({
     String? translation,
@@ -504,12 +508,47 @@ class AnalyticsService implements IAnalyticsService {
     }
   }
 
+  /// Log a Bible book or chapter the reader chose themselves, from the book
+  /// list, the chapter grid or the search
+  ///
+  /// Event name: `bible_passage_select`
+  /// Parameters:
+  /// - `translation`: Bible version code (e.g., 'RVR1960_es', 'KJV_en')
+  /// - `book`: Bible database `book_number` as text (e.g., '500' for John), the
+  ///   same in every translation and language
+  /// - `chapter`: Chapter number (absent when only the book was chosen)
+  @override
+  Future<void> logBiblePassageSelect({
+    String? translation,
+    String? book,
+    int? chapter,
+  }) async {
+    try {
+      debugPrint('🔥 [Bible] Passage selected');
+      final parameters = <String, Object>{};
+      if (translation != null) parameters['translation'] = translation;
+      if (book != null) parameters['book'] = book;
+      if (chapter != null) parameters['chapter'] = chapter;
+
+      await analytics.logEvent(
+        name: 'bible_passage_select',
+        parameters: parameters.isNotEmpty ? parameters : null,
+      );
+      debugPrint('📊 Analytics: bible_passage_select event logged');
+    } catch (e) {
+      _logAnalyticsError('bible_passage_select', e);
+      // Fail silently - analytics errors should not affect app functionality
+    }
+  }
+
   /// Log TTS Bible Play button press event
   ///
   /// Event name: `tts_bible_play`
   /// Parameters:
-  /// - `translation`: Bible translation being played (e.g., 'RVR1960', 'NASB')
-  /// - `book`: Book name (optional, e.g., 'John', 'Romans')
+  /// - `translation`: Code of the Bible version being played (e.g.,
+  ///   'RVR1960_es', 'KJV_en')
+  /// - `book`: Bible database `book_number` as text (optional, e.g., '500' for
+  ///   John), the same in every translation and language
   /// - `chapter`: Chapter number (optional)
   ///
   /// This tracks when users press the TTS Play button to listen to Bible passages.

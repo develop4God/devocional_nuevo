@@ -71,6 +71,10 @@ class BibleReaderPage extends StatefulWidget {
   /// list. Optional so BibleReaderPage remains usable standalone.
   final VoidCallback? onVersionsMayHaveChanged;
 
+  /// False when the current visit already logged `bible_open`, e.g. on the
+  /// remount that follows a version download.
+  final bool logOpen;
+
   const BibleReaderPage({
     super.key,
     required this.versions,
@@ -79,6 +83,7 @@ class BibleReaderPage extends StatefulWidget {
     this.flutterTts,
     this.initialReference,
     this.onVersionsMayHaveChanged,
+    this.logOpen = true,
   });
 
   @override
@@ -99,6 +104,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   late final BibleReaderTtsMiniplayerPresenter _ttsMiniplayerPresenter;
   late final TtsAutoScrollDriver _ttsAutoScrollDriver;
   late final VoiceSettingsService _voiceSettingsService;
+  late final IAnalyticsService _analyticsService;
 
   // Cached verse-index resolver for TTS highlight. Rebuilt when the verse list
   // identity changes (a new chapter loads), keyed by the verses list
@@ -156,6 +162,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     // ── TTS ──────────────────────────────────────────────────────────────────
     // Resolve all TTS dependencies once at init-time, never inside handlers.
     _voiceSettingsService = getService<VoiceSettingsService>();
+    _analyticsService = getService<IAnalyticsService>();
     final flutterTts = widget.flutterTts ?? FlutterTts();
 
     _ttsAudioController = TtsAudioController(
@@ -165,7 +172,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
     _ttsMiniplayerPresenter = BibleReaderTtsMiniplayerPresenter(
       ttsAudioController: _ttsAudioController,
-      analyticsService: getService<IAnalyticsService>(),
+      analyticsService: _analyticsService,
       // Delegate voice selector to the single implementation on this page.
       onShowVoiceSelector: (ctx, lang, sampleText) =>
           _showBibleVoiceSelector(ctx, lang, sampleText),
@@ -229,13 +236,55 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         } catch (e) {
           debugPrint('[BibleReaderPage] navigateToReference failed: $e');
         }
+        await _logBibleOpen();
       });
     } else {
-      _controller.initialize(deviceLanguage);
+      _controller.initialize(deviceLanguage).then((_) => _logBibleOpen());
     }
 
     if (versionsLanguageCode == 'en') {
       _checkKjvBannerVisibility();
+    }
+  }
+
+  /// Logs the Bible visit; called once, after the initial position is loaded.
+  Future<void> _logBibleOpen() async {
+    if (_disposed || !widget.logOpen) return;
+    final state = _controller.state;
+    // The reader opens on the first book, chapter 1, until the user moves, and
+    // that page is then saved like any other. It says nothing about what they
+    // chose to read, so it is not reported, unless they asked for that very
+    // page (e.g. a saved note).
+    final reference = widget.initialReference;
+    final openedReference = reference != null &&
+        state.selectedBookName == reference.bookName &&
+        state.selectedChapter == reference.chapter;
+    final isDefaultPage = !openedReference &&
+        state.selectedChapter == 1 &&
+        state.books.isNotEmpty &&
+        state.selectedBookNumber == state.books.first['book_number'];
+    try {
+      await _analyticsService.logBibleOpen(
+        translation: state.selectedVersion?.code,
+        book: isDefaultPage ? null : state.selectedBookNumber?.toString(),
+        chapter: isDefaultPage ? null : state.selectedChapter,
+      );
+    } catch (e) {
+      debugPrint('[BibleReaderPage] Error logging bible_open: $e');
+    }
+  }
+
+  /// Logs a passage the user chose, as opposed to the page the reader opened
+  /// on. [chapter] is null when only the book was chosen.
+  Future<void> _logPassageSelect({int? bookNumber, int? chapter}) async {
+    try {
+      await _analyticsService.logBiblePassageSelect(
+        translation: _controller.state.selectedVersion?.code,
+        book: bookNumber?.toString(),
+        chapter: chapter,
+      );
+    } catch (e) {
+      debugPrint('[BibleReaderPage] Error logging bible_passage_select: $e');
     }
   }
 
@@ -446,6 +495,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           ),
           onChapterSelected: (chapterNumber) async {
             Navigator.of(context).pop();
+            unawaited(_logPassageSelect(
+              bookNumber: state.selectedBookNumber,
+              chapter: chapterNumber,
+            ));
             await _controller.selectChapter(chapterNumber);
             _scrollToTop(); // Always scroll to top after chapter change
           },
@@ -463,6 +516,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           books: state.books,
           selectedBookName: state.selectedBookName,
           onBookSelected: (book) async {
+            unawaited(
+              _logPassageSelect(bookNumber: book['book_number'] as int?),
+            );
             await _controller.selectBook(book);
             _scrollToTop();
           },
@@ -481,6 +537,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           controller: _controller,
           onScrollToVerse: _scrollToVerse,
           cleanVerseText: _cleanVerseText,
+          onPassageSelected: (bookNumber, chapter) => unawaited(
+            _logPassageSelect(bookNumber: bookNumber, chapter: chapter),
+          ),
         );
       },
     );
@@ -834,7 +893,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         languageCode,
         version,
       );
-      _ttsAudioController.setText(normalized, languageCode: languageCode);
+      _ttsMiniplayerPresenter.loadPassage(
+        state,
+        text: normalized,
+        languageCode: languageCode,
+      );
       debugPrint(
         '[BibleReader TTS] Texto configurado: ${normalized.length} caracteres, idioma: $languageCode',
       );
@@ -903,7 +966,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
                       '[BibleReader TTS] Reanudando desde pausa (sin reset)',
                     );
                   }
-                  _ttsAudioController.play();
+                  _ttsMiniplayerPresenter.playAndLog();
                 }
               },
             ),
@@ -941,7 +1004,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         _updateTtsText(state);
       }
       debugPrint('[BibleReader TTS] ▶️ Llamando play()');
-      _ttsAudioController.play();
+      _ttsMiniplayerPresenter.playAndLog();
     }
 
     debugPrint('[BibleReader TTS] ========== FIN HANDLE PLAY/PAUSE ==========');

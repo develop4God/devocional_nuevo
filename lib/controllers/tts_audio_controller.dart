@@ -279,6 +279,10 @@ class TtsAudioController {
     debugPrint('📝 [TTS Controller] Posición inicializada a 0:00');
   }
 
+  /// Whether a [play] call made now would start playback instead of being
+  /// dropped by the concurrency guard or reaching a disposed controller.
+  bool get acceptsPlay => !_disposed && !_playInProgress;
+
   Future<void> play() async {
     // ── Concurrency guard ─────────────────────────────────────────────────────
     // Under rapid button presses or stress-test scenarios multiple play() calls

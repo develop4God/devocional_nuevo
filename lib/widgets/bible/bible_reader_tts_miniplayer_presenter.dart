@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bible_reader_core/bible_reader_core.dart';
 import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
@@ -6,11 +8,13 @@ import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
 import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
 import 'package:flutter/material.dart';
 
-/// Presents and manages the TTS mini-player modal for Bible Reader.
+/// Presents and manages the TTS mini-player modal for Bible Reader, and is the
+/// one place where Bible audio is loaded, started and logged.
 ///
 /// Encapsulates showing/hiding the [TtsMiniplayerModal], preventing
-/// duplicate modals, and coordinating the voice selector dialog.
-/// Follows Single Responsibility Principle: only manages modal presentation.
+/// duplicate modals, and coordinating the voice selector dialog. The page's
+/// play button goes through [playAndLog] too, so a play is logged the same way
+/// from both.
 ///
 /// Works with [TtsAudioController] for playback state and
 /// [BibleReaderTtsTextBuilder] for text formatting.
@@ -41,6 +45,9 @@ class BibleReaderTtsMiniplayerPresenter {
   /// Set to true when the modal opens, false when closed or user dismisses.
   /// Prevents duplicate modals and duplicate pop attempts.
   bool _shouldAutoCloseOnCompletion = false;
+
+  /// Passage whose text is loaded into TTS. The reader may have moved on since.
+  ({String? translation, String? book, int? chapter})? _loadedPassage;
 
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
@@ -123,15 +130,7 @@ class BibleReaderTtsMiniplayerPresenter {
                             if (state == TtsPlayerState.playing) {
                               ttsAudioController.pause();
                             } else {
-                              // Use injected service — no inline getService<> call.
-                              try {
-                                _analyticsService.logTtsPlay();
-                              } catch (e) {
-                                debugPrint(
-                                  '❌ Error logging TTS play analytics: $e',
-                                );
-                              }
-                              ttsAudioController.play();
+                              playAndLog();
                             }
                           },
                           onCycleRate: () async {
@@ -216,6 +215,44 @@ class BibleReaderTtsMiniplayerPresenter {
     ).whenComplete(() {
       _shouldAutoCloseOnCompletion = false;
     });
+  }
+
+  /// Sets [text] on TTS together with the passage of [state] it comes from, so
+  /// a play is never logged under another passage.
+  void loadPassage(
+    BibleReaderState state, {
+    required String text,
+    required String languageCode,
+  }) {
+    ttsAudioController.setText(text, languageCode: languageCode);
+    _loadedPassage = (
+      translation: state.selectedVersion?.code,
+      book: state.selectedBookNumber?.toString(),
+      chapter: state.selectedChapter,
+    );
+  }
+
+  /// Starts or resumes Bible audio on a user tap and logs it once: a tap that
+  /// the controller would drop (quick double tap, page already left) is not
+  /// logged.
+  void playAndLog() {
+    if (ttsAudioController.acceptsPlay) unawaited(_logBiblePlay());
+    ttsAudioController.play();
+  }
+
+  /// Never throws, so analytics failures cannot block playback.
+  Future<void> _logBiblePlay() async {
+    final passage = _loadedPassage;
+    if (passage == null) return;
+    try {
+      await _analyticsService.logTtsBiblePlay(
+        translation: passage.translation,
+        book: passage.book,
+        chapter: passage.chapter,
+      );
+    } catch (e) {
+      debugPrint('❌ Error logging Bible TTS play analytics: $e');
+    }
   }
 
   /// Reset the modal showing state without disposing resources.

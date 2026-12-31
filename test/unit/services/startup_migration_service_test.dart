@@ -112,6 +112,13 @@ class _FakeAnalyticsService implements IAnalyticsService {
   }) async {}
 
   @override
+  Future<void> logBiblePassageSelect({
+    String? translation,
+    String? book,
+    int? chapter,
+  }) async {}
+
+  @override
   Future<void> logTtsBiblePlay({
     String? translation,
     String? book,

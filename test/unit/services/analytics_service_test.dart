@@ -821,6 +821,51 @@ void main() {
       });
     });
 
+    group('logBiblePassageSelect', () {
+      test('logs the book and chapter, or only the book', () async {
+        when(
+          mockAnalytics.logEvent(
+            name: 'bible_passage_select',
+            parameters: anyNamed('parameters'),
+          ),
+        ).thenAnswer((_) async => {});
+
+        await analyticsService.logBiblePassageSelect(
+          translation: 'RVR1960',
+          book: '500',
+          chapter: 3,
+        );
+        await analyticsService.logBiblePassageSelect(
+          translation: 'RVR1960',
+          book: '500',
+        );
+
+        expect(
+          verify(
+            mockAnalytics.logEvent(
+              name: 'bible_passage_select',
+              parameters: captureAnyNamed('parameters'),
+            ),
+          ).captured,
+          [
+            {'translation': 'RVR1960', 'book': '500', 'chapter': 3},
+            {'translation': 'RVR1960', 'book': '500'},
+          ],
+        );
+      });
+
+      test('should not throw on analytics error', () async {
+        when(
+          mockAnalytics.logEvent(
+            name: 'bible_passage_select',
+            parameters: anyNamed('parameters'),
+          ),
+        ).thenThrow(Exception('Analytics error'));
+
+        await analyticsService.logBiblePassageSelect(book: '500');
+      });
+    });
+
     group('logTtsBiblePlay', () {
       test(
         'should log tts_bible_play event with all optional parameters',
