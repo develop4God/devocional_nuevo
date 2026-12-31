@@ -253,13 +253,19 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     final state = _controller.state;
     // The reader opens on the first book, chapter 1, until the user moves, and
     // that page is then saved like any other. It says nothing about what they
-    // chose to read, so it is not reported.
-    final isDefaultPage = state.selectedChapter == 1 &&
+    // chose to read, so it is not reported, unless they asked for that very
+    // page (e.g. a saved note).
+    final reference = widget.initialReference;
+    final openedReference = reference != null &&
+        state.selectedBookName == reference.bookName &&
+        state.selectedChapter == reference.chapter;
+    final isDefaultPage = !openedReference &&
+        state.selectedChapter == 1 &&
         state.books.isNotEmpty &&
         state.selectedBookNumber == state.books.first['book_number'];
     try {
       await _analyticsService.logBibleOpen(
-        translation: state.selectedVersion?.name,
+        translation: state.selectedVersion?.code,
         book: isDefaultPage ? null : state.selectedBookNumber?.toString(),
         chapter: isDefaultPage ? null : state.selectedChapter,
       );
@@ -273,7 +279,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   Future<void> _logPassageSelect({int? bookNumber, int? chapter}) async {
     try {
       await _analyticsService.logBiblePassageSelect(
-        translation: _controller.state.selectedVersion?.name,
+        translation: _controller.state.selectedVersion?.code,
         book: bookNumber?.toString(),
         chapter: chapter,
       );
@@ -521,9 +527,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     );
   }
 
-  Future<void> _showSearchOverlay() async {
-    final before = _controller.state;
-    await showDialog(
+  void _showSearchOverlay() {
+    showDialog(
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.transparent,
@@ -532,18 +537,12 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           controller: _controller,
           onScrollToVerse: _scrollToVerse,
           cleanVerseText: _cleanVerseText,
+          onPassageSelected: (bookNumber, chapter) => unawaited(
+            _logPassageSelect(bookNumber: bookNumber, chapter: chapter),
+          ),
         );
       },
     );
-    // A search moves the reader through a tapped result or a typed reference.
-    final after = _controller.state;
-    if (after.selectedBookNumber != before.selectedBookNumber ||
-        after.selectedChapter != before.selectedChapter) {
-      await _logPassageSelect(
-        bookNumber: after.selectedBookNumber,
-        chapter: after.selectedChapter,
-      );
-    }
   }
 
   void _onVerseTap(int verseNumber) {
@@ -894,8 +893,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         languageCode,
         version,
       );
-      _ttsAudioController.setText(normalized, languageCode: languageCode);
-      _ttsMiniplayerPresenter.setLoadedPassage(state);
+      _ttsMiniplayerPresenter.loadPassage(
+        state,
+        text: normalized,
+        languageCode: languageCode,
+      );
       debugPrint(
         '[BibleReader TTS] Texto configurado: ${normalized.length} caracteres, idioma: $languageCode',
       );

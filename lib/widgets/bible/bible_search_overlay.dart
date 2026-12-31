@@ -11,11 +11,16 @@ class BibleSearchOverlay extends StatefulWidget {
   final Function(int verseNumber) onScrollToVerse;
   final String Function(dynamic text) cleanVerseText;
 
+  /// Called when the search moves the reader: a tapped result or a typed
+  /// reference.
+  final void Function(int? bookNumber, int? chapter)? onPassageSelected;
+
   const BibleSearchOverlay({
     super.key,
     required this.controller,
     required this.onScrollToVerse,
     required this.cleanVerseText,
+    this.onPassageSelected,
   });
 
   @override
@@ -50,10 +55,24 @@ class _BibleSearchOverlayState extends State<BibleSearchOverlay> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _handleSubmitted(String query) async {
+    // Captured before the await: the overlay may be closed meanwhile.
+    final overlay = widget;
+    final moved = await overlay.controller.performSearch(query);
+    if (!moved) return;
+    final state = overlay.controller.state;
+    overlay.onPassageSelected
+        ?.call(state.selectedBookNumber, state.selectedChapter);
+  }
+
   Future<void> _handleSearchResultTap(Map<String, dynamic> result) async {
     // Capture FocusScope BEFORE async operation
     final focusScope = FocusScope.of(context);
 
+    widget.onPassageSelected?.call(
+      result['book_number'] as int?,
+      result['chapter'] as int?,
+    );
     await widget.controller.jumpToSearchResult(result);
     _searchController.clear();
     if (!mounted) return;
@@ -173,9 +192,7 @@ class _BibleSearchOverlayState extends State<BibleSearchOverlay> {
                                   }
                                 : null,
                           ),
-                          onSubmitted: (query) async {
-                            await widget.controller.performSearch(query);
-                          },
+                          onSubmitted: _handleSubmitted,
                           onChanged: (value) {
                             setState(() {});
                           },

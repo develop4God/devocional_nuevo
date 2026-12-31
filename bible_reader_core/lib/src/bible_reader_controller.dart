@@ -410,13 +410,14 @@ class BibleReaderController {
     await _loadChapterData();
   }
 
-  /// Perform search with automatic Bible reference detection
-  Future<void> performSearch(String query) async {
+  /// Perform search with automatic Bible reference detection. Returns true when
+  /// [query] was a reference and the reader moved to it.
+  Future<bool> performSearch(String query) async {
     if (query.trim().isEmpty) {
       _emit(
         _state.copyWith(isSearching: false, searchResults: [], searchQuery: ''),
       );
-      return;
+      return false;
     }
 
     _emit(_state.copyWith(isLoading: true));
@@ -441,6 +442,7 @@ class BibleReaderController {
       );
 
       await _loadChapterData();
+      return true;
     } else {
       // Text search results
       _emit(
@@ -451,6 +453,7 @@ class BibleReaderController {
           isLoading: false,
         ),
       );
+      return false;
     }
   }
 

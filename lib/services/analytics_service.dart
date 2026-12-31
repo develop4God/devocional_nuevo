@@ -477,7 +477,7 @@ class AnalyticsService implements IAnalyticsService {
   ///
   /// Event name: `bible_open`
   /// Parameters:
-  /// - `translation`: Bible translation used (e.g., 'RVR1960', 'NASB')
+  /// - `translation`: Bible version code (e.g., 'RVR1960_es', 'KJV_en')
   /// - `book`: Bible database `book_number` as text (optional, e.g., '500' for
   ///   John), the same in every translation and language
   /// - `chapter`: Chapter number (optional)
@@ -513,7 +513,7 @@ class AnalyticsService implements IAnalyticsService {
   ///
   /// Event name: `bible_passage_select`
   /// Parameters:
-  /// - `translation`: Bible translation used (e.g., 'RVR1960', 'NASB')
+  /// - `translation`: Bible version code (e.g., 'RVR1960_es', 'KJV_en')
   /// - `book`: Bible database `book_number` as text (e.g., '500' for John), the
   ///   same in every translation and language
   /// - `chapter`: Chapter number (absent when only the book was chosen)
@@ -545,7 +545,8 @@ class AnalyticsService implements IAnalyticsService {
   ///
   /// Event name: `tts_bible_play`
   /// Parameters:
-  /// - `translation`: Bible translation being played (e.g., 'RVR1960', 'NASB')
+  /// - `translation`: Code of the Bible version being played (e.g.,
+  ///   'RVR1960_es', 'KJV_en')
   /// - `book`: Bible database `book_number` as text (optional, e.g., '500' for
   ///   John), the same in every translation and language
   /// - `chapter`: Chapter number (optional)

@@ -8,11 +8,13 @@ import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
 import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
 import 'package:flutter/material.dart';
 
-/// Presents and manages the TTS mini-player modal for Bible Reader.
+/// Presents and manages the TTS mini-player modal for Bible Reader, and is the
+/// one place where Bible audio is loaded, started and logged.
 ///
 /// Encapsulates showing/hiding the [TtsMiniplayerModal], preventing
-/// duplicate modals, and coordinating the voice selector dialog.
-/// Follows Single Responsibility Principle: only manages modal presentation.
+/// duplicate modals, and coordinating the voice selector dialog. The page's
+/// play button goes through [playAndLog] too, so a play is logged the same way
+/// from both.
 ///
 /// Works with [TtsAudioController] for playback state and
 /// [BibleReaderTtsTextBuilder] for text formatting.
@@ -215,10 +217,16 @@ class BibleReaderTtsMiniplayerPresenter {
     });
   }
 
-  /// Records the passage of [state]; call when its text is set on TTS.
-  void setLoadedPassage(BibleReaderState state) {
+  /// Sets [text] on TTS together with the passage of [state] it comes from, so
+  /// a play is never logged under another passage.
+  void loadPassage(
+    BibleReaderState state, {
+    required String text,
+    required String languageCode,
+  }) {
+    ttsAudioController.setText(text, languageCode: languageCode);
     _loadedPassage = (
-      translation: state.selectedVersion?.name,
+      translation: state.selectedVersion?.code,
       book: state.selectedBookNumber?.toString(),
       chapter: state.selectedChapter,
     );

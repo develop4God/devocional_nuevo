@@ -224,20 +224,20 @@ void main() {
     );
 
     testVersion = BibleVersion(
-      name: 'RVR1960',
+      name: 'Reina Valera 1960 (RVR1960)',
       language: 'Español',
       languageCode: 'es',
       assetPath: 'assets/fake.db',
-      dbFileName: 'fake.db',
+      dbFileName: 'RVR1960_es.SQLite3',
     );
     testVersion.service = fakeDb;
 
     otherVersion = BibleVersion(
-      name: 'KJV',
+      name: 'King James Version (KJV)',
       language: 'English',
       languageCode: 'en',
       assetPath: 'assets/kjv.db',
-      dbFileName: 'kjv.db',
+      dbFileName: 'KJV_en.SQLite3',
     );
     otherVersion.service = fakeDb;
   });
@@ -451,8 +451,8 @@ void main() {
       await openReader(tester);
 
       expect(analytics.bibleOpens, [
-        ('RVR1960', null, null),
-        ('RVR1960', null, null),
+        ('RVR1960_es', null, null),
+        ('RVR1960_es', null, null),
       ]);
       expect(analytics.passageSelects, isEmpty);
     });
@@ -467,7 +467,42 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await openReader(tester);
 
-      expect(analytics.bibleOpens, [('RVR1960', '470', 2)]);
+      expect(analytics.bibleOpens, [('RVR1960_es', '470', 2)]);
+    });
+
+    testWidgets('logs bible_open with a book left at its first chapter', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await tapAndSettle(tester, find.text('Juan').first);
+      await tapAndSettle(tester, find.text('Génesis').last);
+      analytics.bibleOpens.clear();
+
+      await tester.pumpWidget(const SizedBox());
+      await openReader(tester);
+
+      expect(analytics.bibleOpens, [('RVR1960_es', '10', 1)]);
+    });
+
+    testWidgets('logs bible_open with the default page when a note asks for it',
+        (tester) async {
+      await openReader(
+        tester,
+        initialReference: (bookName: 'Jn', chapter: 1, verse: 2),
+      );
+
+      expect(analytics.bibleOpens, [('RVR1960_es', '470', 1)]);
+    });
+
+    testWidgets('logs bible_open without a page when the note is not found', (
+      tester,
+    ) async {
+      await openReader(
+        tester,
+        initialReference: (bookName: 'Unknown', chapter: 1, verse: 1),
+      );
+
+      expect(analytics.bibleOpens, [('RVR1960_es', null, null)]);
     });
 
     testWidgets('logs the book, then the chapter, that the user picks', (
@@ -477,13 +512,13 @@ void main() {
 
       await tapAndSettle(tester, find.text('Juan').first);
       await tapAndSettle(tester, find.text('Génesis').last);
-      expect(analytics.passageSelects, [('RVR1960', '10', null)]);
+      expect(analytics.passageSelects, [('RVR1960_es', '10', null)]);
 
       await tapAndSettle(tester, find.byIcon(Icons.format_list_numbered).first);
       await tapAndSettle(tester, find.text('5'));
       expect(analytics.passageSelects, [
-        ('RVR1960', '10', null),
-        ('RVR1960', '10', 5),
+        ('RVR1960_es', '10', null),
+        ('RVR1960_es', '10', 5),
       ]);
       expect(find.text('Génesis 5'), findsWidgets);
     });
@@ -497,10 +532,11 @@ void main() {
       await settle(tester);
       await tapAndSettle(tester, find.text('Génesis 7:1'));
 
-      expect(analytics.passageSelects, [('RVR1960', '10', 7)]);
+      expect(analytics.passageSelects, [('RVR1960_es', '10', 7)]);
     });
 
-    testWidgets('logs a reference typed in the search, not a closed search', (
+    testWidgets('logs each reference typed in the search, not a closed search',
+        (
       tester,
     ) async {
       await openReader(tester);
@@ -510,12 +546,35 @@ void main() {
       expect(analytics.passageSelects, isEmpty);
 
       await tapAndSettle(tester, find.byIcon(Icons.search));
-      await tester.enterText(find.byType(TextField), 'Juan 4');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      for (final reference in ['Juan 4', 'Juan 1']) {
+        await tester.enterText(find.byType(TextField), reference);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+      }
+      await tapAndSettle(tester, find.byTooltip('bible.close'));
+
+      expect(analytics.passageSelects, [
+        ('RVR1960_es', '470', 4),
+        ('RVR1960_es', '470', 1),
+      ]);
+    });
+
+    testWidgets('does not log a pick when the search opens before the reader', (
+      tester,
+    ) async {
+      final db = ControllableBibleDbService()..gate = Completer<void>();
+      testVersion.service = db;
+      await tester.pumpWidget(createWidgetUnderTest(versions: [testVersion]));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pump(const Duration(milliseconds: 300));
+      db.gate!.complete();
       await settle(tester);
       await tapAndSettle(tester, find.byTooltip('bible.close'));
 
-      expect(analytics.passageSelects, [('RVR1960', '470', 4)]);
+      expect(find.text('Juan 1'), findsWidgets);
+      expect(analytics.passageSelects, isEmpty);
     });
 
     testWidgets('does not log a pick when paging to the next chapter', (
@@ -550,7 +609,8 @@ void main() {
         await settle(tester);
       }
 
-      expect(analytics.bibleOpens, [('RVR1960', '470', 3), ('KJV', '470', 3)]);
+      expect(analytics.bibleOpens,
+          [('RVR1960_es', '470', 3), ('KJV_en', '470', 3)]);
       expect(analytics.ttsBiblePlays, analytics.bibleOpens);
     });
 
@@ -562,7 +622,7 @@ void main() {
         initialReference: (bookName: 'Jn', chapter: 3, verse: 2),
       );
 
-      expect(analytics.bibleOpens, [('RVR1960', '470', 3)]);
+      expect(analytics.bibleOpens, [('RVR1960_es', '470', 3)]);
     });
 
     testWidgets('does not log bible_open again on chapter change or rebuild', (
@@ -600,7 +660,7 @@ void main() {
 
       await openReader(tester);
 
-      expect(analytics.bibleOpens, [('RVR1960', null, null)]);
+      expect(analytics.bibleOpens, [('RVR1960_es', null, null)]);
       expect(tester.takeException(), isNull);
     });
 
@@ -610,15 +670,15 @@ void main() {
       await openReader(tester);
 
       await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
-      expect(analytics.ttsBiblePlays, [('RVR1960', '470', 1)]);
+      expect(analytics.ttsBiblePlays, [('RVR1960_es', '470', 1)]);
 
       await tapAndSettle(tester, find.byIcon(Icons.pause_rounded));
       expect(analytics.ttsBiblePlays, hasLength(1));
 
       await tapAndSettle(tester, find.byIcon(Icons.play_arrow_rounded));
       expect(analytics.ttsBiblePlays, [
-        ('RVR1960', '470', 1),
-        ('RVR1960', '470', 1),
+        ('RVR1960_es', '470', 1),
+        ('RVR1960_es', '470', 1),
       ]);
     });
 
@@ -633,7 +693,7 @@ void main() {
       expect(analytics.ttsBiblePlays, isEmpty);
 
       await tapAndSettle(tester, find.text('app.skip'));
-      expect(analytics.ttsBiblePlays, [('RVR1960', '470', 1)]);
+      expect(analytics.ttsBiblePlays, [('RVR1960_es', '470', 1)]);
     });
 
     testWidgets('does not log bible_open when the visit is already logged', (
@@ -663,8 +723,8 @@ void main() {
       await tapAndSettle(tester, find.byIcon(Icons.play_arrow).last);
 
       expect(analytics.ttsBiblePlays, [
-        ('RVR1960', '470', 1),
-        ('RVR1960', '470', 1),
+        ('RVR1960_es', '470', 1),
+        ('RVR1960_es', '470', 1),
       ]);
     });
 
