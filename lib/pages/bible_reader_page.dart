@@ -351,17 +351,20 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     }
   }
 
-  /// The postFrameCallback + canPop guard ensures we only pop the miniplayer
-  /// sheet, never the page itself.
+  /// Closes only the miniplayer sheet, after the frame.
   void _closeMiniplayer() {
     if (!_ttsMiniplayerPresenter.isShowing) return;
     _ttsMiniplayerPresenter.resetModalState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_disposed && mounted && Navigator.canPop(context)) {
+      if (!_disposed && mounted) {
         debugPrint(
           '🏁 [BibleReader Modal] Closing modal: nothing more to read',
         );
-        Navigator.of(context).pop();
+        if (!_ttsMiniplayerPresenter.isOnTop) {
+          _ttsMiniplayerPresenter.removeCovered();
+        } else if (Navigator.canPop(context)) {
+          Navigator.of(context).pop();
+        }
       }
     });
   }
@@ -381,8 +384,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   bool get _canContinueToNextChapter {
     final state = _controller.state;
     // The player is itself a route over the page.
-    final uncovered = _ttsMiniplayerPresenter.isShowing ||
-        (ModalRoute.of(context)?.isCurrent ?? true);
+    final uncovered = _ttsMiniplayerPresenter.isShowing
+        ? _ttsMiniplayerPresenter.isOnTop
+        : ModalRoute.of(context)?.isCurrent ?? true;
     return !_bottomSheetOpen &&
         uncovered &&
         _spokenChapter == _chapterOf(state) &&
