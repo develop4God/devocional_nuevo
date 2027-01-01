@@ -1021,10 +1021,17 @@ class TtsAudioController {
   /// Seek for [waitForEngineCompletion]: restarts through [play], which keeps
   /// track of the parts, and completes when there is nothing left to speak.
   Future<void> _seekThroughPlay(Duration position) async {
-    if (_seekRestarting) {
-      // The restart under way already chose its text: apply this one after it.
+    // A play() that has not reached the engine yet, whatever the state says.
+    final playLoading =
+        _isPreparingToSpeak && state.value != TtsPlayerState.playing;
+    if (_seekRestarting || playLoading) {
+      // The play under way already chose its text: apply this one after it.
       _queuedSeek = position;
       currentPosition.value = position;
+      if (!_seekRestarting) {
+        _seekRestarting = true;
+        state.addListener(_onSeekRestartState);
+      }
       return;
     }
     final wasPlaying = state.value == TtsPlayerState.playing;
@@ -1060,13 +1067,25 @@ class TtsAudioController {
     }
   }
 
-  /// The restart of a seek is over once the state leaves loading.
+  /// The play a seek waits for has started once the state leaves loading.
   void _onSeekRestartState() {
     if (state.value == TtsPlayerState.loading) return;
     final queued = _queuedSeek;
     _endSeekRestart();
-    if (queued != null && state.value == TtsPlayerState.playing) {
+    if (queued == null) return;
+    if (state.value == TtsPlayerState.playing) {
       unawaited(seek(queued));
+    } else if (state.value == TtsPlayerState.paused) {
+      // Paused while loading: that play() may still start the old text.
+      unawaited(playSettled.then((_) => _applyAfterPause(queued)));
+    }
+  }
+
+  Future<void> _applyAfterPause(Duration position) async {
+    if (_disposed) return;
+    if (state.value == TtsPlayerState.paused ||
+        state.value == TtsPlayerState.playing) {
+      await seek(position);
     }
   }
 
@@ -1106,7 +1125,7 @@ class TtsAudioController {
       // FIX: NO recalcular duración - mantener _fullDuration sin cambios
       // La duración siempre refleja tiempo a velocidad 1.0x
 
-      // Mantener posición actual sin ajustes de ratio. A text loaded during
+      // Keep the position without ratio adjustments. A text loaded during
       // the await (the next chapter) keeps its own position.
       if (_fullText == textBefore) {
         currentPosition.value = previousPosition;
@@ -1118,7 +1137,9 @@ class TtsAudioController {
       );
 
       // Si está reproduciendo, reiniciar el audio para aplicar nueva velocidad inmediatamente
-      if (state.value == TtsPlayerState.playing) {
+      // Not with engine completion: the caller pauses first, so playing here
+      // means a play() started meanwhile and is still speaking its parts.
+      if (!waitForEngineCompletion && state.value == TtsPlayerState.playing) {
         debugPrint(
           '[TTS Controller] Reiniciando reproducción para aplicar nueva velocidad: mini=$next (settings=$newSettingsRate)',
         );

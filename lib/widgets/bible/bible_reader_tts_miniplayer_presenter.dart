@@ -39,6 +39,18 @@ class BibleReaderTtsMiniplayerPresenter {
   /// Prevents duplicate modals and duplicate pop attempts.
   bool _shouldAutoCloseOnCompletion = false;
 
+  ModalRoute<Object?>? _route;
+
+  /// False when another screen or dialog covers the player.
+  bool get isOnTop => _route?.isCurrent ?? true;
+
+  /// Removes the player from under the screen covering it.
+  void removeCovered() {
+    final route = _route;
+    if (route == null || !route.isActive) return;
+    route.navigator?.removeRoute(route);
+  }
+
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
     required IAnalyticsService analyticsService,
@@ -55,6 +67,7 @@ class BibleReaderTtsMiniplayerPresenter {
     if (!context.mounted || _shouldAutoCloseOnCompletion) return;
 
     _shouldAutoCloseOnCompletion = true;
+    _route = null;
 
     showModalBottomSheet(
       context: context,
@@ -63,6 +76,7 @@ class BibleReaderTtsMiniplayerPresenter {
       isScrollControlled: false,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) {
+        _route = ModalRoute.of(ctx);
         return ValueListenableBuilder<TtsPlayerState>(
           valueListenable: ttsAudioController.state,
           builder: (context, state, _) {

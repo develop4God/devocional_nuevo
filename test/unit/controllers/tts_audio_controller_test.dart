@@ -687,5 +687,69 @@ void main() {
 
       expect(controller.currentPosition.value, Duration.zero);
     });
+
+    test('a speed change does not start a second utterance over a long one',
+        () async {
+      await pumpEventQueue(); // The shared controller is still loading.
+      controller.dispose();
+      var speaks = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+        call,
+      ) async {
+        if (call.method == 'speak') speaks++;
+        return 1;
+      });
+      controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      );
+      controller.setText('Test text');
+      controller.state.value = TtsPlayerState.loading;
+
+      final change = controller.cyclePlaybackRate();
+      controller.state.value = TtsPlayerState.playing;
+      await change;
+
+      expect(speaks, 0);
+    });
+
+    test('a second drag survives a pause during the restart', () async {
+      controller.dispose();
+      Completer<void>? gate;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+        call,
+      ) async {
+        if (call.method == 'setSpeechRate') await gate?.future;
+        return 1;
+      });
+      controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      );
+      Future<void> settle() =>
+          Future<void>.delayed(const Duration(milliseconds: 100));
+      controller.setText(List.filled(40, 'word').join(' '));
+      await controller.play();
+      controller.state.value = TtsPlayerState.playing;
+
+      gate = Completer<void>();
+      final end = controller.totalDuration.value;
+      final first = controller.seek(const Duration(seconds: 2));
+      await settle();
+      await controller.seek(end);
+      await controller.pause();
+      gate.complete();
+      await first;
+      await settle();
+      if (controller.state.value == TtsPlayerState.paused) {
+        await controller.play();
+      }
+
+      expect(controller.state.value, TtsPlayerState.completed);
+    });
   });
 }

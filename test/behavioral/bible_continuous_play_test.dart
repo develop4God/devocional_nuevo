@@ -474,6 +474,47 @@ void main() {
     expect(find.text('Juan 2'), findsNothing);
   });
 
+  testWidgets('a drag while a resume is loading moves the voice', (
+    tester,
+  ) async {
+    await openReader(tester);
+    await pressPlay(tester);
+    await tap(tester, find.byIcon(Icons.pause_rounded));
+    engine.awaitGate = Completer();
+    await tap(tester, find.byIcon(Icons.play_arrow_rounded));
+
+    await tester.drag(find.byType(Slider), const Offset(600, 0));
+    await settle(tester);
+    engine.awaitGate!.complete();
+    await settle(tester);
+
+    expect(engine.spoken.last, contains('500-2'));
+  });
+
+  testWidgets('a screen over the player stops continuing and stays open', (
+    tester,
+  ) async {
+    await openReader(tester);
+    await pressPlay(tester);
+    unawaited(
+      Navigator.of(tester.element(find.byType(BibleReaderPage))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('over the player')),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    await finishChapter(tester);
+
+    expect(engine.spoken, hasLength(1));
+    expect(find.text('over the player'), findsOneWidget);
+    expect(
+      find.byType(TtsMiniplayerModal, skipOffstage: false),
+      findsNothing,
+    );
+  });
+
   testWidgets('every control of the player fits without scrolling', (
     tester,
   ) async {
