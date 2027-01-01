@@ -1021,9 +1021,11 @@ class TtsAudioController {
   /// Seek for [waitForEngineCompletion]: restarts through [play], which keeps
   /// track of the parts, and completes when there is nothing left to speak.
   Future<void> _seekThroughPlay(Duration position) async {
-    // A play() that has not reached the engine yet, whatever the state says.
+    // A play() that has not reached the engine yet, whatever the state says,
+    // or one still loading after it did.
     final playLoading =
-        _isPreparingToSpeak && state.value != TtsPlayerState.playing;
+        (_isPreparingToSpeak && state.value != TtsPlayerState.playing) ||
+            (_playInProgress && state.value == TtsPlayerState.loading);
     if (_seekRestarting || playLoading) {
       // The play under way already chose its text: apply this one after it.
       _queuedSeek = position;
@@ -1105,6 +1107,9 @@ class TtsAudioController {
 
       // Guardamos posición actual para mantenerla después del cambio
       final textBefore = _fullText;
+      // A play() under way may already have the old rate.
+      final startedLoading =
+          _playInProgress && state.value == TtsPlayerState.loading;
       final Duration previousPosition = currentPosition.value;
 
       // cyclePlaybackRate aplicará el rate en el motor y devolverá el siguiente mini rate
@@ -1137,8 +1142,15 @@ class TtsAudioController {
       );
 
       // Si está reproduciendo, reiniciar el audio para aplicar nueva velocidad inmediatamente
-      // Not with engine completion: the caller pauses first, so playing here
-      // means a play() started meanwhile and is still speaking its parts.
+      // With engine completion the caller pauses a playing voice first. A play()
+      // that was loading is restarted by a seek, which waits for it to start.
+      if (waitForEngineCompletion &&
+          startedLoading &&
+          (state.value == TtsPlayerState.loading ||
+              state.value == TtsPlayerState.playing)) {
+        unawaited(seek(currentPosition.value));
+      }
+
       if (!waitForEngineCompletion && state.value == TtsPlayerState.playing) {
         debugPrint(
           '[TTS Controller] Reiniciando reproducción para aplicar nueva velocidad: mini=$next (settings=$newSettingsRate)',

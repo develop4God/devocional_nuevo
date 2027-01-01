@@ -751,5 +751,59 @@ void main() {
 
       expect(controller.state.value, TtsPlayerState.completed);
     });
+
+    /// A controller whose first utterance stays unanswered until [gate] ends,
+    /// which keeps the player loading after the engine was given the text.
+    Future<List<String>> startSlowPlay(Completer<void> gate) async {
+      await pumpEventQueue(); // The shared controller is still loading.
+      controller.dispose();
+      final spoken = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+        call,
+      ) async {
+        if (call.method == 'speak') {
+          spoken.add('${call.arguments}');
+          if (spoken.length == 1) await gate.future;
+        }
+        return 1;
+      });
+      controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      );
+      controller.setText(List.filled(40, 'word').join(' '));
+      unawaited(controller.play());
+      for (var i = 0; i < 100 && spoken.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(spoken, hasLength(1));
+      expect(controller.state.value, TtsPlayerState.loading);
+      return spoken;
+    }
+
+    test('a drag late in loading is applied once the voice starts', () async {
+      final gate = Completer<void>();
+      await startSlowPlay(gate);
+
+      await controller.seek(controller.totalDuration.value);
+      gate.complete();
+      await Future<void>.delayed(const Duration(seconds: 2));
+
+      expect(controller.state.value, TtsPlayerState.completed);
+    });
+
+    test('a speed change during loading restarts with the new speed', () async {
+      final gate = Completer<void>();
+      final spoken = await startSlowPlay(gate);
+
+      await controller.cyclePlaybackRate();
+      gate.complete();
+      await Future<void>.delayed(const Duration(seconds: 2));
+
+      expect(spoken, hasLength(2));
+      expect(controller.state.value, TtsPlayerState.playing);
+    });
   });
 }
