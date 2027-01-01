@@ -20,7 +20,7 @@ void main() {
     testWidgets('Should display grid with correct number of chapters', (
       WidgetTester tester,
     ) async {
-      const totalChapters = 24; // Use 24 to fit in 4 rows of 6 columns
+      const totalChapters = 24;
       int? selectedChapterValue;
 
       await tester.pumpWidget(
@@ -238,7 +238,7 @@ void main() {
       expect(find.text('2'), findsNothing);
     });
 
-    testWidgets('Should close dialog when close button is tapped', (
+    testWidgets('Should close dialog when the back arrow is tapped', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -271,7 +271,7 @@ void main() {
 
       expect(find.byType(BibleChapterGridSelector), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
       expect(find.byType(BibleChapterGridSelector), findsNothing);
@@ -298,7 +298,7 @@ void main() {
       expect(find.byType(Scrollbar), findsOneWidget);
     });
 
-    testWidgets('Grid should arrange chapters in 6 columns', (
+    testWidgets('Grid should arrange chapters in 5 columns', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -320,7 +320,7 @@ void main() {
       final gridDelegate =
           gridView.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
 
-      expect(gridDelegate.crossAxisCount, equals(6));
+      expect(gridDelegate.crossAxisCount, equals(5));
     });
 
     testWidgets('Should navigate multiple chapters in sequence', (

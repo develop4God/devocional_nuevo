@@ -193,7 +193,7 @@ void main() {
       expect(gridItems, findsNWidgets(21));
     });
 
-    testWidgets('Should close dialog when close button is tapped', (
+    testWidgets('Should close dialog when the back arrow is tapped', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -229,8 +229,8 @@ void main() {
       // Dialog should be visible
       expect(find.byType(Dialog), findsOneWidget);
 
-      // Tap close button
-      await tester.tap(find.byIcon(Icons.close));
+      // Tap back arrow
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
       // Dialog should be closed
@@ -318,15 +318,6 @@ void main() {
         );
       },
     );
-
-    test('Grid should arrange verses in 8 columns', () {
-      // Verify grid configuration
-      const crossAxisCount = 8;
-      const totalVerses = 176;
-      final expectedRows = (totalVerses / crossAxisCount).ceil();
-
-      expect(expectedRows, equals(22)); // 176 / 8 = 22 rows
-    });
 
     testWidgets('Should navigate multiple verses in sequence', (
       WidgetTester tester,

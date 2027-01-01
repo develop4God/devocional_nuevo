@@ -353,7 +353,7 @@ void main() {
 
       Future<void> closeGrid(WidgetTester tester, Finder grid) async {
         await tester.tap(
-          find.descendant(of: grid, matching: find.byIcon(Icons.close)),
+          find.descendant(of: grid, matching: find.byType(BackButton)),
         );
         await tester.pumpAndSettle();
       }
@@ -442,16 +442,91 @@ void main() {
         expect(verseText('Exodus one verse 1.'), findsOneWidget);
       });
 
-      testWidgets('dismissing the verse grid keeps the loaded chapter', (
+      for (final way in ['back arrow', 'system back']) {
+        testWidgets(
+          'leaving the chained verse grid by $way returns to the chapter grid',
+          (tester) async {
+            await pumpBiblePage(tester);
+            await pickBook(tester, 'Éxodo');
+            await tapNumber(tester, chapterGrid, 2);
+
+            if (way == 'back arrow') {
+              await closeGrid(tester, verseGrid);
+            } else {
+              await tester.binding.handlePopRoute();
+              await tester.pumpAndSettle();
+            }
+
+            expect(verseGrid, findsNothing);
+            expect(chapterGrid, findsOneWidget);
+            // Still chained: a chapter pick opens the verse grid again.
+            await tapNumber(tester, chapterGrid, 2);
+            expect(verseGrid, findsOneWidget);
+            await closeGrid(tester, verseGrid);
+            await closeGrid(tester, chapterGrid);
+            expect(verseText('Exodus two verse 1.'), findsOneWidget);
+          },
+        );
+      }
+
+      testWidgets('grids opened by a book pick pre-select no number', (
         tester,
       ) async {
         await pumpBiblePage(tester);
         await pickBook(tester, 'Éxodo');
+        expect(
+          tester.widget<BibleChapterGridSelector>(chapterGrid).selectedChapter,
+          isNull,
+        );
+
         await tapNumber(tester, chapterGrid, 2);
 
-        await closeGrid(tester, verseGrid);
+        expect(
+          tester.widget<BibleVerseGridSelector>(verseGrid).selectedVerse,
+          isNull,
+        );
+      });
 
-        expect(verseText('Exodus two verse 1.'), findsOneWidget);
+      testWidgets('the chapter and verse buttons highlight the current one', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester);
+        final bar = tester.widget<BibleReaderSelectorBar>(
+          find.byType(BibleReaderSelectorBar),
+        );
+
+        bar.onChapterTap();
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<BibleChapterGridSelector>(chapterGrid).selectedChapter,
+          1,
+        );
+        await closeGrid(tester, chapterGrid);
+
+        bar.onVerseTap();
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<BibleVerseGridSelector>(verseGrid).selectedVerse,
+          1,
+        );
+        await closeGrid(tester, verseGrid);
+        expect(chapterGrid, findsNothing);
+      });
+
+      testWidgets('leaving the page from the verse grid reopens nothing', (
+        tester,
+      ) async {
+        await pumpBiblePage(tester, pushed: true);
+        await pickBook(tester, 'Éxodo');
+        await tapNumber(tester, chapterGrid, 2);
+
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .popUntil((route) => route.isFirst);
+        await tester.pumpAndSettle();
+
+        expect(chapterGrid, findsNothing);
+        expect(verseGrid, findsNothing);
       });
 
       testWidgets('a one-chapter book goes straight to the verse grid', (
@@ -466,6 +541,13 @@ void main() {
           tester.widget<BibleVerseGridSelector>(verseGrid).totalVerses,
           21,
         );
+        expect(
+          tester.widget<BibleVerseGridSelector>(verseGrid).selectedVerse,
+          isNull,
+        );
+
+        await closeGrid(tester, verseGrid);
+        expect(chapterGrid, findsNothing);
       });
 
       testWidgets('the chapter button alone does not open the verse grid', (

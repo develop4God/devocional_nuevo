@@ -416,23 +416,27 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       _controller.state.selectedBookNumber == bookNumber &&
       _controller.state.selectedChapter == chapter;
 
-  Future<void> _showVerseGridSelector() async {
+  /// Returns whether a verse was picked. After a book pick no verse is
+  /// highlighted, since the user has not chosen one yet.
+  Future<bool> _showVerseGridSelector({bool afterBookPick = false}) async {
     final state = _controller.state;
-    if (state.selectedBookName == null || state.selectedChapter == null) return;
+    if (state.selectedBookName == null || state.selectedChapter == null) {
+      return false;
+    }
 
-    await showDialog(
+    final picked = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return BibleVerseGridSelector(
           totalVerses: state.maxVerse,
-          selectedVerse: state.selectedVerse ?? 1,
+          selectedVerse: afterBookPick ? null : state.selectedVerse ?? 1,
           bookName: BibleVerseFormatter.resolveBookName(
             state.books,
             state.selectedBookName!,
           ),
           chapterNumber: state.selectedChapter!,
           onVerseSelected: (verseNumber) {
-            Navigator.of(context).pop();
+            Navigator.of(context).pop(true);
             _controller.selectVerse(verseNumber);
             Future.delayed(const Duration(milliseconds: 100), () {
               _scrollToVerse(verseNumber);
@@ -441,6 +445,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         );
       },
     );
+    return picked ?? false;
   }
 
   Future<void> _showChapterGridSelector({
@@ -454,7 +459,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       builder: (BuildContext context) {
         return BibleChapterGridSelector(
           totalChapters: state.maxChapter,
-          selectedChapter: state.selectedChapter ?? 1,
+          selectedChapter:
+              openVerseGridAfter ? null : state.selectedChapter ?? 1,
           bookName: BibleVerseFormatter.resolveBookName(
             state.books,
             state.selectedBookName!,
@@ -463,11 +469,13 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
             Navigator.of(context).pop();
             await _controller.selectChapter(chapterNumber);
             _scrollToTop(); // Always scroll to top after chapter change
-            if (!openVerseGridAfter ||
-                !_canChainPicker(state.selectedBookNumber, chapterNumber)) {
-              return;
-            }
-            await _showVerseGridSelector();
+            bool canChain() =>
+                _canChainPicker(state.selectedBookNumber, chapterNumber);
+            if (!openVerseGridAfter || !canChain()) return;
+            final picked = await _showVerseGridSelector(afterBookPick: true);
+            // Backing out of the verse grid goes back one step.
+            if (picked || !canChain()) return;
+            await _showChapterGridSelector(openVerseGridAfter: true);
           },
         );
       },
@@ -488,7 +496,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
             if (!_canChainPicker(book['book_number'], 1)) return;
             // Read after loading: a one-chapter book has nothing to pick.
             if (_controller.state.maxChapter == 1) {
-              await _showVerseGridSelector();
+              await _showVerseGridSelector(afterBookPick: true);
             } else {
               await _showChapterGridSelector(openVerseGridAfter: true);
             }
