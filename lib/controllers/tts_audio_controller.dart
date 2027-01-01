@@ -48,6 +48,12 @@ class TtsAudioController {
   /// Set by a seek to the end while paused.
   bool _seekedToEnd = false;
 
+  /// True while a seek is restarting playback.
+  bool _seekRestarting = false;
+
+  /// The latest seek made during that restart.
+  Duration? _queuedSeek;
+
   /// Guard against concurrent play() invocations caused by rapid button presses
   /// or stress-test scenarios. A second call while one is already running is
   /// silently dropped instead of corrupting the TTS engine state.
@@ -1015,12 +1021,24 @@ class TtsAudioController {
   /// Seek for [waitForEngineCompletion]: restarts through [play], which keeps
   /// track of the parts, and completes when there is nothing left to speak.
   Future<void> _seekThroughPlay(Duration position) async {
+    if (_seekRestarting) {
+      // The restart under way already chose its text: apply this one after it.
+      _queuedSeek = position;
+      currentPosition.value = position;
+      return;
+    }
     final wasPlaying = state.value == TtsPlayerState.playing;
     if (wasPlaying) {
+      _seekRestarting = true;
       await pause();
       await playSettled;
       // Stopped, or resumed by another tap, meanwhile.
-      if (_disposed || state.value != TtsPlayerState.paused) return;
+      if (_disposed || state.value != TtsPlayerState.paused) {
+        _endSeekRestart();
+        return;
+      }
+      position = _queuedSeek ?? position;
+      _queuedSeek = null;
     }
     // The last spoken word no longer says where to resume.
     wordTracker.reset();
@@ -1033,11 +1051,30 @@ class TtsAudioController {
     if (!wasPlaying) return;
 
     if (position < _fullDuration) {
+      state.addListener(_onSeekRestartState);
       await play();
     } else {
+      _endSeekRestart();
       accumulatedPosition = Duration.zero;
       _setStateIfNotDisposed(TtsPlayerState.completed);
     }
+  }
+
+  /// The restart of a seek is over once the state leaves loading.
+  void _onSeekRestartState() {
+    if (state.value == TtsPlayerState.loading) return;
+    final queued = _queuedSeek;
+    _endSeekRestart();
+    if (queued != null && state.value == TtsPlayerState.playing) {
+      unawaited(seek(queued));
+    }
+  }
+
+  void _endSeekRestart() {
+    if (_disposed) return;
+    state.removeListener(_onSeekRestartState);
+    _seekRestarting = false;
+    _queuedSeek = null;
   }
 
   // Cycle playback rate usando solo VoiceSettingsService
@@ -1048,6 +1085,7 @@ class TtsAudioController {
       debugPrint('🔁 [TTS Controller] Delegando ciclo a VoiceSettingsService');
 
       // Guardamos posición actual para mantenerla después del cambio
+      final textBefore = _fullText;
       final Duration previousPosition = currentPosition.value;
 
       // cyclePlaybackRate aplicará el rate en el motor y devolverá el siguiente mini rate
@@ -1068,9 +1106,12 @@ class TtsAudioController {
       // FIX: NO recalcular duración - mantener _fullDuration sin cambios
       // La duración siempre refleja tiempo a velocidad 1.0x
 
-      // Mantener posición actual sin ajustes de ratio
-      currentPosition.value = previousPosition;
-      accumulatedPosition = previousPosition;
+      // Mantener posición actual sin ajustes de ratio. A text loaded during
+      // the await (the next chapter) keeps its own position.
+      if (_fullText == textBefore) {
+        currentPosition.value = previousPosition;
+        accumulatedPosition = previousPosition;
+      }
 
       debugPrint(
         '🔧 [TTS Controller] Duración FIJA: ${_fullDuration.inSeconds}s (no recalculada), pos=${previousPosition.inSeconds}s',

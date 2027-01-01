@@ -33,14 +33,11 @@ class BibleReaderTtsMiniplayerPresenter {
       onShowVoiceSelector;
 
   /// Whether the TTS mini-player modal is currently visible.
-  /// Delegates to [_shouldAutoCloseOnCompletion] as the single source of truth
-  /// for modal presence — avoids a redundant boolean that can desync.
-  bool get isShowing => _shouldAutoCloseOnCompletion;
+  bool get isShowing => _isShowing;
 
-  /// Track whether the modal is currently showing.
   /// Set to true when the modal opens, false when closed or user dismisses.
   /// Prevents duplicate modals and duplicate pop attempts.
-  bool _shouldAutoCloseOnCompletion = false;
+  bool _isShowing = false;
 
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
@@ -55,9 +52,9 @@ class BibleReaderTtsMiniplayerPresenter {
     BuildContext context,
     BibleReaderState Function() getCurrentState,
   ) {
-    if (!context.mounted || _shouldAutoCloseOnCompletion) return;
+    if (!context.mounted || _isShowing) return;
 
-    _shouldAutoCloseOnCompletion = true;
+    _isShowing = true;
 
     showModalBottomSheet(
       context: context,
@@ -92,7 +89,7 @@ class BibleReaderTtsMiniplayerPresenter {
                           playbackRates: ttsAudioController.supportedRates,
                           onStop: () {
                             ttsAudioController.stop();
-                            _shouldAutoCloseOnCompletion = false;
+                            _isShowing = false;
                             if (Navigator.canPop(ctx)) {
                               Navigator.of(ctx).pop();
                             }
@@ -193,17 +190,17 @@ class BibleReaderTtsMiniplayerPresenter {
         );
       },
     ).whenComplete(() {
-      _shouldAutoCloseOnCompletion = false;
+      _isShowing = false;
     });
   }
 
   /// Reset the modal showing state without disposing resources.
   void resetModalState() {
-    _shouldAutoCloseOnCompletion = false;
+    _isShowing = false;
   }
 
   /// Clean up resources.
   void dispose() {
-    _shouldAutoCloseOnCompletion = false;
+    _isShowing = false;
   }
 }

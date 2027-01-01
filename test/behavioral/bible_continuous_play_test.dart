@@ -443,6 +443,37 @@ void main() {
     expect(miniplayer, findsNothing);
   });
 
+  testWidgets('a second drag during the restart moves the voice too', (
+    tester,
+  ) async {
+    await openReader(tester);
+    await pressPlay(tester);
+    engine.awaitGate = Completer();
+
+    await tester.drag(find.byType(Slider), const Offset(20, 0));
+    await settle(tester);
+    await tester.drag(find.byType(Slider), const Offset(600, 0));
+    await settle(tester);
+    engine.awaitGate!.complete();
+    await settle(tester);
+
+    expect(engine.spoken.last, contains('500-2'));
+  });
+
+  testWidgets('does not change chapter under an open dialog', (tester) async {
+    await openReader(tester);
+    await pressPlay(tester);
+    await tap(tester, find.byIcon(Icons.expand_circle_down_outlined));
+    expect(miniplayer, findsNothing);
+    await tap(tester, find.byIcon(Icons.search));
+    expect(find.byType(TextField), findsOneWidget);
+
+    await finishChapter(tester);
+
+    expect(engine.spoken, hasLength(1));
+    expect(find.text('Juan 2'), findsNothing);
+  });
+
   testWidgets('every control of the player fits without scrolling', (
     tester,
   ) async {

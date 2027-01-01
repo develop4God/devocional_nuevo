@@ -676,5 +676,16 @@ void main() {
 
       expect(controller.state.value, isNot(TtsPlayerState.completed));
     });
+
+    test('a speed change does not move a text loaded meanwhile', () async {
+      controller.setText('one two three four five six seven eight');
+      controller.currentPosition.value = controller.totalDuration.value;
+
+      final change = controller.cyclePlaybackRate();
+      controller.setText('Next chapter text');
+      await change;
+
+      expect(controller.currentPosition.value, Duration.zero);
+    });
   });
 }

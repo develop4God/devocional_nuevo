@@ -344,7 +344,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed && mounted && Navigator.canPop(context)) {
         debugPrint(
-          '🏁 [BibleReader Modal] Closing modal on COMPLETED state (audio finished)',
+          '🏁 [BibleReader Modal] Closing modal: nothing more to read',
         );
         Navigator.of(context).pop();
       }
@@ -361,10 +361,15 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       );
 
   /// Stops at the end of the book, when the reader has moved to another
-  /// chapter, and while the actions for selected verses are open.
+  /// chapter, and while the actions for selected verses, a selector or another
+  /// screen are open over the page.
   bool get _canContinueToNextChapter {
     final state = _controller.state;
+    // The player is itself a route over the page.
+    final uncovered = _ttsMiniplayerPresenter.isShowing ||
+        (ModalRoute.of(context)?.isCurrent ?? true);
     return !_bottomSheetOpen &&
+        uncovered &&
         _spokenChapter == _chapterOf(state) &&
         (state.selectedChapter ?? 0) < state.maxChapter;
   }
