@@ -805,5 +805,18 @@ void main() {
       expect(spoken, hasLength(2));
       expect(controller.state.value, TtsPlayerState.playing);
     });
+
+    test('a speed change never finishes a voice that outlasted its estimate',
+        () async {
+      final gate = Completer<void>();
+      await startSlowPlay(gate);
+      controller.currentPosition.value = controller.totalDuration.value;
+
+      await controller.cyclePlaybackRate();
+      gate.complete();
+      await Future<void>.delayed(const Duration(seconds: 2));
+
+      expect(controller.state.value, TtsPlayerState.playing);
+    });
   });
 }

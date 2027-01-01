@@ -1146,6 +1146,10 @@ class TtsAudioController {
       // that was loading is restarted by a seek, which waits for it to start.
       if (waitForEngineCompletion &&
           startedLoading &&
+          // A queued drag restarts anyway, and a position at the end would
+          // finish a voice that is slower than the estimate.
+          _queuedSeek == null &&
+          currentPosition.value < _fullDuration &&
           (state.value == TtsPlayerState.loading ||
               state.value == TtsPlayerState.playing)) {
         unawaited(seek(currentPosition.value));
