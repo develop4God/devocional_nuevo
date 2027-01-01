@@ -33,11 +33,11 @@ class BibleReaderTtsMiniplayerPresenter {
       onShowVoiceSelector;
 
   /// Whether the TTS mini-player modal is currently visible.
-  bool get isShowing => _isShowing;
+  bool get isShowing => _shouldAutoCloseOnCompletion;
 
-  /// Set to true when the modal opens, false when closed or user dismisses.
+  /// The single source of truth for modal presence: true from open until close.
   /// Prevents duplicate modals and duplicate pop attempts.
-  bool _isShowing = false;
+  bool _shouldAutoCloseOnCompletion = false;
 
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
@@ -52,9 +52,9 @@ class BibleReaderTtsMiniplayerPresenter {
     BuildContext context,
     BibleReaderState Function() getCurrentState,
   ) {
-    if (!context.mounted || _isShowing) return;
+    if (!context.mounted || _shouldAutoCloseOnCompletion) return;
 
-    _isShowing = true;
+    _shouldAutoCloseOnCompletion = true;
 
     showModalBottomSheet(
       context: context,
@@ -89,7 +89,7 @@ class BibleReaderTtsMiniplayerPresenter {
                           playbackRates: ttsAudioController.supportedRates,
                           onStop: () {
                             ttsAudioController.stop();
-                            _isShowing = false;
+                            _shouldAutoCloseOnCompletion = false;
                             if (Navigator.canPop(ctx)) {
                               Navigator.of(ctx).pop();
                             }
@@ -190,17 +190,17 @@ class BibleReaderTtsMiniplayerPresenter {
         );
       },
     ).whenComplete(() {
-      _isShowing = false;
+      _shouldAutoCloseOnCompletion = false;
     });
   }
 
   /// Reset the modal showing state without disposing resources.
   void resetModalState() {
-    _isShowing = false;
+    _shouldAutoCloseOnCompletion = false;
   }
 
   /// Clean up resources.
   void dispose() {
-    _isShowing = false;
+    _shouldAutoCloseOnCompletion = false;
   }
 }

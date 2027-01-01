@@ -288,8 +288,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   ///    on large chapters (Psalm 119 = ~12 kB, 4 chunks).
   ///  • Uses [WidgetsBinding.addPostFrameCallback] to avoid calling
   ///    showModalBottomSheet during a ValueNotifier notification frame.
-  ///  • Explicitly handles [TtsPlayerState.completed] to close the modal
-  ///    instead of relying solely on the modal builder's own close logic.
+  ///  • On [TtsPlayerState.completed], goes on to the next chapter or closes
+  ///    the modal; the modal never closes itself.
   void _handleTtsStateChange() {
     try {
       final s = _ttsAudioController.state.value;
