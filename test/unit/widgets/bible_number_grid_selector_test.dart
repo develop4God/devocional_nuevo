@@ -62,6 +62,29 @@ void main() {
       )
       .color!;
 
+  for (final (name, build, selected) in [
+    ('chapter', chapters, 40),
+    ('verse', verses, 150),
+  ]) {
+    testWidgets('the $name grid opens with number $selected visible', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await pump(tester, build(selected: selected));
+
+      final viewport = tester.getRect(find.byType(GridView));
+      expect(find.text('$selected'), findsOneWidget);
+      expect(
+        viewport.contains(tester.getCenter(find.text('$selected'))),
+        isTrue,
+      );
+    });
+  }
+
   for (final (name, build, title, reference) in [
     ('chapter', chapters, 'bible.select_chapter', 'Éxodo'),
     ('verse', verses, 'bible.select_verse', 'Éxodo 3'),
@@ -104,6 +127,38 @@ void main() {
           expect(tileColor(tester, 2), tileColor(tester, 1));
         });
       }
+
+      testWidgets('keeps tiles small on a wide screen', (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await pump(tester, build());
+
+        expect(tester.getSize(find.byType(GridView)).width, 500);
+        expect(tester.getCenter(find.byType(GridView)).dx, 640);
+      });
+
+      testWidgets('tells screen readers which tile is selected', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, build(selected: 2));
+
+        for (final (number, selected) in [(1, false), (2, true)]) {
+          expect(
+            tester.getSemantics(find.text('$number')),
+            isSemantics(
+              label: '$number',
+              isButton: true,
+              isSelected: selected,
+              hasTapAction: true,
+            ),
+          );
+        }
+        semantics.dispose();
+      });
 
       testWidgets('does not overflow on a narrow screen with large text', (
         tester,

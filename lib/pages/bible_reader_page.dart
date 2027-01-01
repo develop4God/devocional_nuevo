@@ -426,6 +426,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
 
     final picked = await showDialog<bool>(
       context: context,
+      // The picker is full screen and handles the system bars itself.
+      useSafeArea: false,
       builder: (BuildContext context) {
         return BibleVerseGridSelector(
           totalVerses: state.maxVerse,
@@ -450,17 +452,18 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
 
   Future<void> _showChapterGridSelector({
     bool openVerseGridAfter = false,
+    bool highlightCurrent = true,
   }) async {
     final state = _controller.state;
     if (state.selectedBookName == null) return;
 
     await showDialog(
       context: context,
+      useSafeArea: false,
       builder: (BuildContext context) {
         return BibleChapterGridSelector(
           totalChapters: state.maxChapter,
-          selectedChapter:
-              openVerseGridAfter ? null : state.selectedChapter ?? 1,
+          selectedChapter: highlightCurrent ? state.selectedChapter ?? 1 : null,
           bookName: BibleVerseFormatter.resolveBookName(
             state.books,
             state.selectedBookName!,
@@ -498,7 +501,11 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
             if (_controller.state.maxChapter == 1) {
               await _showVerseGridSelector(afterBookPick: true);
             } else {
-              await _showChapterGridSelector(openVerseGridAfter: true);
+              // A fresh book pick: the user has not chosen a chapter yet.
+              await _showChapterGridSelector(
+                openVerseGridAfter: true,
+                highlightCurrent: false,
+              );
             }
           },
         );

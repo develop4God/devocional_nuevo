@@ -459,6 +459,12 @@ void main() {
 
             expect(verseGrid, findsNothing);
             expect(chapterGrid, findsOneWidget);
+            expect(
+              tester
+                  .widget<BibleChapterGridSelector>(chapterGrid)
+                  .selectedChapter,
+              2,
+            );
             // Still chained: a chapter pick opens the verse grid again.
             await tapNumber(tester, chapterGrid, 2);
             expect(verseGrid, findsOneWidget);
@@ -468,6 +474,44 @@ void main() {
           },
         );
       }
+
+      testWidgets('both grids fill the screen and keep clear of system bars', (
+        tester,
+      ) async {
+        const top = 40.0;
+        const bottom = 30.0;
+        final ratio = tester.view.devicePixelRatio;
+        final insets =
+            FakeViewPadding(top: top * ratio, bottom: bottom * ratio);
+        tester.view.padding = insets;
+        tester.view.viewPadding = insets;
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.view.resetViewPadding);
+        final screen = tester.view.physicalSize / ratio;
+        await pumpBiblePage(tester);
+        await pickBook(tester, 'Éxodo');
+
+        void expectFullScreen(Finder grid) {
+          Finder inGrid(Type type) =>
+              find.descendant(of: grid, matching: find.byType(type));
+          expect(
+            tester.getRect(inGrid(Scaffold)),
+            Offset.zero & screen,
+          );
+          expect(
+            tester.getTopLeft(inGrid(BackButton)).dy,
+            greaterThanOrEqualTo(top),
+          );
+          expect(
+            tester.getBottomLeft(inGrid(GridView)).dy,
+            lessThanOrEqualTo(screen.height - bottom),
+          );
+        }
+
+        expectFullScreen(chapterGrid);
+        await tapNumber(tester, chapterGrid, 2);
+        expectFullScreen(verseGrid);
+      });
 
       testWidgets('grids opened by a book pick pre-select no number', (
         tester,
