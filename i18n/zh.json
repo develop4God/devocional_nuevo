@@ -1,4 +1,9 @@
 {
+  "media_controls": {
+    "play": "播放",
+    "pause": "暂停",
+    "stop": "停止"
+  },
   "common": {
     "home": "首页",
     "bible": "圣经",

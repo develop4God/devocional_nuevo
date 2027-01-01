@@ -1,4 +1,9 @@
 {
+  "media_controls": {
+    "play": "I-play",
+    "pause": "I-pause",
+    "stop": "Ihinto"
+  },
   "common": {
     "home": "Tahanan",
     "bible": "Biblia",

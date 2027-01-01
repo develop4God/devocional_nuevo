@@ -28,8 +28,7 @@ class TtsPlayerWidget extends StatefulWidget {
   State<TtsPlayerWidget> createState() => _TtsPlayerWidgetState();
 }
 
-class _TtsPlayerWidgetState extends State<TtsPlayerWidget>
-    with WidgetsBindingObserver {
+class _TtsPlayerWidgetState extends State<TtsPlayerWidget> {
   bool _hasRegisteredHeard = false;
   late VoidCallback _stateListener;
   String? _ttsText;
@@ -47,7 +46,6 @@ class _TtsPlayerWidgetState extends State<TtsPlayerWidget>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final language = Localizations.localeOf(context).languageCode;
@@ -122,23 +120,6 @@ class _TtsPlayerWidgetState extends State<TtsPlayerWidget>
     }
   }
 
-  /// Pause TTS when the app goes to background so audio stops gracefully.
-  /// Only pauses when state is [TtsPlayerState.playing] — avoids changing
-  /// state when already paused, idle, or completed.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      if (widget.audioController.state.value == TtsPlayerState.playing) {
-        debugPrint(
-          '[TTS Widget] App going to background — pausing TTS playback',
-        );
-        widget.audioController.pause();
-      }
-    }
-  }
-
   @override
   void dispose() {
     debugPrint('[TTS Widget] dispose() llamado, deteniendo audio');
@@ -147,7 +128,6 @@ class _TtsPlayerWidgetState extends State<TtsPlayerWidget>
     try {
       widget.audioController.state.removeListener(_stateListener);
     } catch (_) {}
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -330,25 +310,11 @@ class _TtsPlayerWidgetState extends State<TtsPlayerWidget>
     String language,
     String ttsText,
   ) async {
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (context) => FractionallySizedBox(
-        heightFactor: 0.8,
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: VoiceSelectorDialog(
-            language: language,
-            sampleText: ttsText,
-            onVoiceSelected: (name, locale) async {},
-          ),
-        ),
-      ),
+    await showVoiceSampleSheet(
+      context,
+      controller: widget.audioController,
+      language: language,
+      sampleText: ttsText,
     );
   }
 

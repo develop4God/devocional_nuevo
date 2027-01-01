@@ -7,6 +7,7 @@ import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/models/devocional_model.dart';
 import 'package:devocional_nuevo/providers/devocional_provider.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
+import 'package:devocional_nuevo/widgets/modern_voice_feature_dialog.dart';
 import 'package:devocional_nuevo/widgets/tts_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -168,17 +169,60 @@ void main() {
     });
   }
 
-  // ── Lifecycle guard tests ──────────────────────────────────────────────────
+  testWidgets('samples from the first-time voice picker are marked', (
+    tester,
+  ) async {
+    await registerTestServicesWithFakes();
+    final controller = TtsAudioController(
+      flutterTts: FlutterTts(),
+      voiceSettingsService: VoiceSettingsService(),
+    );
+    await tester.pumpWidget(
+      _wrap(
+        TtsPlayerWidget(
+          devocional: _makeDevocional(),
+          audioController: controller,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump(const Duration(seconds: 1));
 
-  testWidgets(
-    'lifecycle inactive does NOT pause TTS when state is idle (bug fix)',
-    (WidgetTester tester) async {
+    tester
+        .widget<ModernVoiceFeatureDialog>(find.byType(ModernVoiceFeatureDialog))
+        .onConfigure();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.isPlayingSample, isTrue);
+
+    await tester.tapAt(const Offset(200, 5));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.isPlayingSample, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  // ── Leaving the app ────────────────────────────────────────────────────────
+
+  for (final initial in [
+    TtsPlayerState.idle,
+    TtsPlayerState.loading,
+    TtsPlayerState.playing,
+    TtsPlayerState.paused,
+  ]) {
+    testWidgets('leaving the app keeps TTS ${initial.name}', (
+      WidgetTester tester,
+    ) async {
       final controller = TtsAudioController(
         flutterTts: FlutterTts(),
         voiceSettingsService: VoiceSettingsService(),
       );
-      // TTS starts in idle state
-      expect(controller.state.value, TtsPlayerState.idle);
+      // Set directly: play() waits on timers the fake clock does not run.
+      controller.state.value = initial;
 
       await tester.pumpWidget(
         _wrap(
@@ -189,97 +233,22 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-
-      // Simulate app going to background while TTS is idle
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
 
-      // State MUST remain idle — pause() must NOT be called on an idle controller
-      expect(
-        controller.state.value,
-        TtsPlayerState.idle,
-        reason: 'pause() should not transition idle TTS to paused on lifecycle',
-      );
+      for (final lifecycle in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(lifecycle);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
+      expect(controller.state.value, initial);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox());
       controller.dispose();
-    },
-  );
-
-  testWidgets('lifecycle inactive DOES pause TTS when state is playing', (
-    WidgetTester tester,
-  ) async {
-    final controller = TtsAudioController(
-      flutterTts: FlutterTts(),
-      voiceSettingsService: VoiceSettingsService(),
-    );
-    // Direct state set avoids play()'s Future.delayed deadlocking the widget
-    // test's fake clock. play() contains 400ms + 80ms delays that need
-    // tester.pump() — setting state directly is the correct test approach.
-    controller.state.value = TtsPlayerState.playing;
-    expect(controller.state.value, TtsPlayerState.playing);
-
-    await tester.pumpWidget(
-      _wrap(
-        TtsPlayerWidget(
-          devocional: _makeDevocional(),
-          audioController: controller,
-          onCompleted: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Simulate app going to background while TTS is playing
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await tester.pump();
-    // Allow pause() async to complete
-    await tester.pumpAndSettle();
-
-    // State MUST become paused
-    expect(
-      controller.state.value,
-      TtsPlayerState.paused,
-      reason: 'pause() should be called when TTS is playing on lifecycle',
-    );
-
-    controller.dispose();
-  });
-
-  testWidgets('lifecycle inactive does NOT pause TTS when state is paused', (
-    WidgetTester tester,
-  ) async {
-    final controller = TtsAudioController(
-      flutterTts: FlutterTts(),
-      voiceSettingsService: VoiceSettingsService(),
-    );
-    // Set state to paused directly — avoids Future.delayed deadlock.
-    controller.state.value = TtsPlayerState.paused;
-    expect(controller.state.value, TtsPlayerState.paused);
-
-    await tester.pumpWidget(
-      _wrap(
-        TtsPlayerWidget(
-          devocional: _makeDevocional(),
-          audioController: controller,
-          onCompleted: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Simulate lifecycle while already paused
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    // Must remain paused, not reset to idle or change otherwise
-    expect(
-      controller.state.value,
-      TtsPlayerState.paused,
-      reason: 'already-paused TTS must remain paused after lifecycle event',
-    );
-
-    controller.dispose();
-  });
+    });
+  }
 }

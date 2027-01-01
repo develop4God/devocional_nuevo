@@ -54,6 +54,14 @@ class TtsAudioController {
   /// The latest seek made during that restart.
   Duration? _queuedSeek;
 
+  /// True from the pause of a seek until its play() is loading.
+  bool _pausedToRestart = false;
+
+  /// Whether the current pause only lets a seek restart the voice, so it is
+  /// not one the listener asked for.
+  bool get isPausedToRestart =>
+      _pausedToRestart && state.value != TtsPlayerState.loading;
+
   /// Guard against concurrent play() invocations caused by rapid button presses
   /// or stress-test scenarios. A second call while one is already running is
   /// silently dropped instead of corrupting the TTS engine state.
@@ -71,6 +79,17 @@ class TtsAudioController {
   /// while the text is still being read; it then holds the position at the end
   /// instead of completing.
   final bool waitForEngineCompletion;
+
+  /// Ends [waitForEngineCompletion] audio whose end the engine never reports,
+  /// so it does not stay on playing, and hold the phone awake, for good.
+  Timer? _lostEndTimer;
+
+  /// No audio is given up on before this.
+  static const Duration minLostEndLimit = Duration(minutes: 10);
+
+  /// Whether the last audio was ended by that limit and not by the engine.
+  bool get endedWithoutEngine => _endedWithoutEngine;
+  bool _endedWithoutEngine = false;
 
   /// Creates the instance that takes over the engine's events, see
   /// [reattachTts].
@@ -115,6 +134,7 @@ class TtsAudioController {
 
   /// Safely update state if controller is not disposed
   void _setStateIfNotDisposed(TtsPlayerState newState) {
+    if (newState != TtsPlayerState.playing) _lostEndTimer?.cancel();
     if (_disposed) {
       debugPrint(
         '⚠️ [TTS Controller] Attempted to set state after dispose: $newState',
@@ -264,6 +284,10 @@ class TtsAudioController {
         );
         return;
       }
+      // The stop of _endWithoutEngine(): the audio stays completed.
+      if (_endedWithoutEngine && state.value == TtsPlayerState.completed) {
+        return;
+      }
       // Guard 2 (belt-and-suspenders): Suppress stale cancels during active setup.
       //
       // - loading: play() is setting up — any cancel here is a stale one from
@@ -378,6 +402,9 @@ class TtsAudioController {
     bool isMultiChunk = false;
 
     _isPreparingToSpeak = true;
+    _endedWithoutEngine = false;
+    _lostEndTimer?.cancel();
+    Duration lostEndLimit = minLostEndLimit;
 
     try {
       // Check _fullText (not _currentText) because we need the full text to calculate resume positions
@@ -559,6 +586,12 @@ class TtsAudioController {
       final chunks = _processor.splitIntoChunks(_currentText!);
       bool speakTimedOut = false;
       bool speakErrored = false;
+      bool lastPartTimedOut = false;
+      // Several parts are only waited for, with their own timeout, by speak().
+      if (chunks.length == 1) {
+        final limit = _slowReadingTime(chunks.single, ttsEngineRate);
+        if (limit > lostEndLimit) lostEndLimit = limit;
+      }
 
       // For multi-chunk: tell flutter_tts to block until each utterance
       // actually finishes speaking.  Without this, speak() returns the
@@ -615,12 +648,18 @@ class TtsAudioController {
           // while the TTS is still actively speaking.
           // When false (single chunk, fire-and-forget) speak() resolves as soon
           // as the utterance is queued, so a short queue-check timeout suffices.
-          final speakTimeout = isMultiChunk
+          Duration speakTimeout = isMultiChunk
               ? _processor.chunkTimeout(
                   chunks[i].length,
                   settingsRate: ttsEngineRate,
                 )
               : const Duration(seconds: TtsChunkProcessor.kQueueTimeoutSec);
+          if (waitForEngineCompletion && isMultiChunk) {
+            // chunkTimeout() counts characters, too fast for Japanese, Chinese
+            // or Arabic: it would end a part that is still being read.
+            final slow = _slowReadingTime(chunks[i], ttsEngineRate);
+            if (slow > speakTimeout) speakTimeout = slow;
+          }
 
           try {
             await flutterTts.speak(chunks[i]).timeout(
@@ -644,7 +683,10 @@ class TtsAudioController {
           debugPrint(
             '🎤 [TTS Controller] Chunk ${i + 1}/${chunks.length} completado — timeout: $speakTimedOut',
           );
-          if (speakTimedOut) break;
+          if (speakTimedOut) {
+            lastPartTimedOut = isMultiChunk && i == chunks.length - 1;
+            break;
+          }
 
           // FIX: Freeze the timer between chunks so inter-chunk dead-zones
           // (TTS engine silent while the next utterance is queued) do NOT
@@ -671,6 +713,13 @@ class TtsAudioController {
         _suppressTtsCompletion = false;
       }
 
+      if (waitForEngineCompletion &&
+          lastPartTimedOut &&
+          state.value == TtsPlayerState.playing) {
+        _endWithoutEngine();
+        return;
+      }
+
       if (speakTimedOut || speakErrored) {
         debugPrint(
           '❌ [TTS Controller] speak() failed — transitioning to ERROR state (timedOut: $speakTimedOut, errored: $speakErrored)',
@@ -694,8 +743,28 @@ class TtsAudioController {
       _startProgressTimer();
     }
 
+    if (!_disposed &&
+        waitForEngineCompletion &&
+        state.value == TtsPlayerState.playing) {
+      _lostEndTimer = Timer(lostEndLimit, _endWithoutEngine);
+    }
+
     debugPrint('▶️ [TTS Controller] Estado final: ${state.value.toString()}');
     debugPrint('▶️ [TTS Controller] ========== FIN PLAY() ==========');
+  }
+
+  /// Twice the estimated time of [text] at [engineRate], where 0.5 is normal
+  /// speed, so that a slow voice is never cut off.
+  Duration _slowReadingTime(String text, double engineRate) =>
+      TtsDurationEstimator.estimate(text, _languageCode) * (1 / engineRate);
+
+  void _endWithoutEngine() {
+    if (_disposed || state.value != TtsPlayerState.playing) return;
+    debugPrint('⚠️ [TTS Controller] The engine never reported the end');
+    _endedWithoutEngine = true;
+    complete();
+    // In case it is still speaking: nothing on screen could stop it now.
+    unawaited(flutterTts.stop());
   }
 
   Future<void> pause() async {
@@ -1039,6 +1108,7 @@ class TtsAudioController {
     final wasPlaying = state.value == TtsPlayerState.playing;
     if (wasPlaying) {
       _seekRestarting = true;
+      _pausedToRestart = true;
       await pause();
       await playSettled;
       // Stopped, or resumed by another tap, meanwhile.
@@ -1071,7 +1141,10 @@ class TtsAudioController {
 
   /// The play a seek waits for has started once the state leaves loading.
   void _onSeekRestartState() {
-    if (state.value == TtsPlayerState.loading) return;
+    if (state.value == TtsPlayerState.loading) {
+      _pausedToRestart = false;
+      return;
+    }
     final queued = _queuedSeek;
     _endSeekRestart();
     if (queued == null) return;
@@ -1095,6 +1168,7 @@ class TtsAudioController {
     if (_disposed) return;
     state.removeListener(_onSeekRestartState);
     _seekRestarting = false;
+    _pausedToRestart = false;
     _queuedSeek = null;
   }
 
@@ -1194,6 +1268,7 @@ class TtsAudioController {
 
   void dispose() {
     _disposed = true;
+    _lostEndTimer?.cancel();
     unawaited(flutterTts.stop());
     state.dispose();
     currentPosition.dispose();

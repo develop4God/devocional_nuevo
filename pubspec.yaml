@@ -60,6 +60,8 @@ dependencies:
   # Audio dependencies
   flutter_tts: ^4.1.0
   synchronized: ^3.1.0+1  # For thread safety and mutex protection
+  audio_service: ^0.18.19  # Media notification and lock-screen controls
+  audio_session: ^0.2.4  # Audio focus and headphone unplug
 
   # Google Drive Backup dependencies
   googleapis: ^15.0.0

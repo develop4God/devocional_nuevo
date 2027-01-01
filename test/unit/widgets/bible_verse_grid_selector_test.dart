@@ -13,13 +13,13 @@ import '../../helpers/test_helpers.dart';
 /// including Psalm 119 (176 verses) as requested
 
 void main() {
-  group('Bible Verse Grid Selector Tests', () {
-    setUp(() {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
-      registerTestServices();
-    });
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    registerTestServices();
+  });
 
+  group('Bible Verse Grid Selector Tests', () {
     testWidgets('Should display grid with correct number of verses', (
       WidgetTester tester,
     ) async {

@@ -4,6 +4,7 @@ import 'package:devocional_nuevo/services/i_analytics_service.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/devocional_tts_text_builder.dart';
 import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
+import 'package:devocional_nuevo/widgets/tts_miniplayer_route.dart';
 import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
 import 'package:flutter/material.dart';
 
@@ -15,18 +16,8 @@ import 'package:flutter/material.dart';
 ///
 /// Works with [TtsAudioController] for playback state and
 /// [DevocionalTtsTextBuilder] for text formatting.
-class DevocionalTtsMiniplayerPresenter {
+class DevocionalTtsMiniplayerPresenter with TtsMiniplayerRoute {
   final TtsAudioController ttsAudioController;
-
-  /// Whether the TTS mini-player modal is currently visible
-  /// Delegates to [_shouldAutoCloseOnCompletion] as the single source of truth
-  /// for modal presence — avoids a redundant boolean that can desync.
-  bool get isShowing => _shouldAutoCloseOnCompletion;
-
-  /// Track whether the modal is currently showing.
-  /// Set to true when the modal opens, false when closed or user dismisses.
-  /// Prevents duplicate modals and duplicate pop attempts.
-  bool _shouldAutoCloseOnCompletion = false;
 
   DevocionalTtsMiniplayerPresenter({required this.ttsAudioController});
 
@@ -38,9 +29,9 @@ class DevocionalTtsMiniplayerPresenter {
     BuildContext context,
     Devocional? Function() getCurrentDevocional,
   ) {
-    if (!context.mounted || _shouldAutoCloseOnCompletion) return;
+    if (!context.mounted || isShowing) return;
 
-    _shouldAutoCloseOnCompletion = true;
+    markShowing();
 
     showModalBottomSheet(
       context: context,
@@ -49,32 +40,12 @@ class DevocionalTtsMiniplayerPresenter {
       isScrollControlled: false,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) {
+        captureRoute(ctx);
         return ValueListenableBuilder<TtsPlayerState>(
           valueListenable: ttsAudioController.state,
           builder: (context, state, _) {
             debugPrint('[TtsMiniplayerModal] 🎵 State changed to: $state');
-            if (state == TtsPlayerState.completed &&
-                _shouldAutoCloseOnCompletion) {
-              debugPrint(
-                '[TtsMiniplayerModal] ✅ TTS Completed - Scheduling modal close',
-              );
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                // Only close if:
-                // 1. Auto-close is still enabled (user didn't explicitly close)
-                // 2. Navigator can still pop (modal is still in the stack)
-                if (_shouldAutoCloseOnCompletion && Navigator.canPop(ctx)) {
-                  debugPrint(
-                    '[TtsMiniplayerModal] 🔚 Closing modal via Navigator.pop()',
-                  );
-                  _shouldAutoCloseOnCompletion = false;
-                  Navigator.of(ctx).pop();
-                } else {
-                  debugPrint(
-                    '[TtsMiniplayerModal] ⚠️ Modal already closing or user dismissed — skipping pop',
-                  );
-                }
-              });
-            }
+            if (state == TtsPlayerState.completed) close();
 
             return ValueListenableBuilder<Duration>(
               valueListenable: ttsAudioController.currentPosition,
@@ -96,7 +67,7 @@ class DevocionalTtsMiniplayerPresenter {
                           playbackRates: ttsAudioController.supportedRates,
                           onStop: () {
                             ttsAudioController.stop();
-                            _shouldAutoCloseOnCompletion = false;
+                            resetModalState();
                             if (Navigator.canPop(ctx)) {
                               Navigator.of(ctx).pop();
                             }
@@ -146,31 +117,11 @@ class DevocionalTtsMiniplayerPresenter {
                             }
 
                             if (!context.mounted) return;
-                            final modalContext = context;
-
-                            await showModalBottomSheet(
-                              context: modalContext,
-                              isScrollControlled: true,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.vertical(
-                                  top: Radius.circular(28),
-                                ),
-                              ),
-                              builder: (voiceCtx) => FractionallySizedBox(
-                                heightFactor: 0.8,
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    bottom: MediaQuery.of(
-                                      voiceCtx,
-                                    ).viewInsets.bottom,
-                                  ),
-                                  child: VoiceSelectorDialog(
-                                    language: languageCode,
-                                    sampleText: sampleText,
-                                    onVoiceSelected: (name, locale) async {},
-                                  ),
-                                ),
-                              ),
+                            await showVoiceSampleSheet(
+                              context,
+                              controller: ttsAudioController,
+                              language: languageCode,
+                              sampleText: sampleText,
                             );
                           },
                         );
@@ -183,21 +134,9 @@ class DevocionalTtsMiniplayerPresenter {
           },
         );
       },
-    ).whenComplete(() {
-      _shouldAutoCloseOnCompletion = false;
-    });
-  }
-
-  /// Reset the modal showing state without disposing resources.
-  ///
-  /// Use this when the modal needs to be closed externally (e.g., on TTS
-  /// completion). Use [dispose] only during widget teardown.
-  void resetModalState() {
-    _shouldAutoCloseOnCompletion = false;
+    ).whenComplete(resetModalState);
   }
 
   /// Clean up resources.
-  void dispose() {
-    _shouldAutoCloseOnCompletion = false;
-  }
+  void dispose() => resetModalState();
 }

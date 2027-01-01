@@ -18,7 +18,7 @@ class BibleReaderTtsTextBuilder {
     final StringBuffer ttsBuffer = StringBuffer();
 
     // Add book and chapter header for context
-    final bookName = _resolveBookLongName(state);
+    final bookName = resolveBookLongName(state);
     final chapter = state.selectedChapter ?? 1;
     if (bookName.isNotEmpty) {
       ttsBuffer.write('$bookName $chapter.\n');
@@ -47,7 +47,7 @@ class BibleReaderTtsTextBuilder {
     final StringBuffer ttsBuffer = StringBuffer();
 
     // Add book and chapter header
-    final bookName = _resolveBookLongName(state);
+    final bookName = resolveBookLongName(state);
     final chapter = state.selectedChapter ?? 1;
     if (bookName.isNotEmpty) {
       ttsBuffer.write('$bookName $chapter.\n');
@@ -70,7 +70,7 @@ class BibleReaderTtsTextBuilder {
   }
 
   /// Resolve the long book name from state.books using selectedBookName.
-  static String _resolveBookLongName(BibleReaderState state) {
+  static String resolveBookLongName(BibleReaderState state) {
     final shortName = state.selectedBookName;
     if (shortName == null || state.books.isEmpty) return '';
     return BibleVerseFormatter.resolveBookName(state.books, shortName);

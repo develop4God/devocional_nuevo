@@ -1,3 +1,4 @@
+import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/voice_data_registry.dart';
@@ -6,6 +7,45 @@ import 'package:devocional_nuevo/debug/debug_flags.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+
+/// Shows the voice picker over a player. Its samples must not drive
+/// [controller], and a text about to start is held so it doesn't read over them.
+Future<void> showVoiceSampleSheet(
+  BuildContext context, {
+  required TtsAudioController controller,
+  required String language,
+  required String sampleText,
+}) async {
+  if (controller.state.value == TtsPlayerState.loading) {
+    await controller.pause();
+    if (!context.mounted) return;
+  }
+  controller.setPlayingSample(true);
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: 0.8,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+          ),
+          child: VoiceSelectorDialog(
+            language: language,
+            sampleText: sampleText,
+            onVoiceSelected: (name, locale) async {},
+          ),
+        ),
+      ),
+    );
+  } finally {
+    controller.setPlayingSample(false);
+  }
+}
 
 class VoiceSelectorDialog extends StatefulWidget {
   final String language;

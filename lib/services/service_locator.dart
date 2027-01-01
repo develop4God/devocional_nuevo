@@ -3,6 +3,7 @@
 library;
 
 import 'package:bible_reader_core/bible_reader_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:devocional_nuevo/debug/i_debug_spiritual_stats_service.dart';
 import 'package:devocional_nuevo/repositories/devocional_repository.dart';
 import 'package:devocional_nuevo/repositories/devocional_repository_impl.dart';
@@ -67,6 +68,10 @@ import 'package:devocional_nuevo/services/tts/utils/tts_chunk_processor.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
 import 'package:devocional_nuevo/services/tts_service.dart';
 import 'package:devocional_nuevo/services/i_stale_task_cleaner.dart';
+import 'package:devocional_nuevo/services/i_tts_audio_focus.dart';
+import 'package:devocional_nuevo/services/i_tts_media_session.dart';
+import 'package:devocional_nuevo/services/tts_audio_focus.dart';
+import 'package:devocional_nuevo/services/tts_media_handler.dart';
 import 'package:devocional_nuevo/services/i_update_preferences.dart';
 import 'package:devocional_nuevo/services/i_update_service.dart';
 import 'package:devocional_nuevo/services/i_user_recency_service.dart';
@@ -172,6 +177,18 @@ Future<void> setupServiceLocator() async {
   );
   locator.registerLazySingleton<TtsChunkProcessor>(() => TtsChunkProcessor());
   locator.registerLazySingleton<ITtsService>(() => TtsService());
+  locator.registerLazySingleton<ITtsAudioFocus>(() => TtsAudioFocus());
+  locator.registerLazySingleton<ITtsMediaSession>(
+    () => TtsMediaHandler(
+      audioFocus: locator.get<ITtsAudioFocus>(),
+      reportError: (error, stack) => FirebaseCrashlytics.instance.recordError(
+        error,
+        stack,
+        fatal: false,
+        reason: 'TTS media controls unavailable',
+      ),
+    ),
+  );
   locator.registerLazySingleton<IAnalyticsService>(() => AnalyticsService());
   locator.registerLazySingleton<IUpdatePreferences>(
     () => UpdatePreferences(),

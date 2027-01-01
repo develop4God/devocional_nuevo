@@ -19,6 +19,7 @@ library;
 
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:devocional_nuevo/blocs/backup_bloc.dart';
 import 'package:devocional_nuevo/blocs/backup_event.dart';
@@ -27,6 +28,10 @@ import 'package:devocional_nuevo/blocs/note_bloc.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_bloc.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_state.dart';
 import 'package:devocional_nuevo/controllers/audio_controller.dart';
+import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
+import 'package:devocional_nuevo/services/i_tts_media_session.dart';
+import 'package:devocional_nuevo/services/tts_media_handler.dart';
+import 'package:devocional_nuevo/widgets/devocionales/devocionales_bottom_bar.dart';
 import 'package:devocional_nuevo/models/devocional_model.dart';
 import 'package:devocional_nuevo/models/devotional_note.dart';
 import 'package:devocional_nuevo/pages/devocionales_page.dart';
@@ -42,9 +47,14 @@ import 'package:devocional_nuevo/services/tts/i_tts_service.dart' as tts_iface;
 import 'package:devocional_nuevo/widgets/devocionales/app_bar_constants.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocional_header_widget.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocionales_page_drawer.dart';
+import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
+import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
@@ -150,6 +160,7 @@ Future<DevocionalProvider> _pumpDevocionalesPage(
   Completer<void>? lateHero,
   String? lateHeroUrl,
   FakeFeatureHintsService? featureHints,
+  ValueListenable<bool>? isActive,
 }) async {
   await registerTestServicesWithFakes();
   FlutterTtsMockHelper.setupMockFlutterTts();
@@ -222,7 +233,7 @@ Future<DevocionalProvider> _pumpDevocionalesPage(
           ),
           BlocProvider<BackupBloc>.value(value: mockBackupBloc),
         ],
-        child: const MaterialApp(home: DevocionalesPage()),
+        child: MaterialApp(home: DevocionalesPage(isActive: isActive)),
       ),
     ),
   );
@@ -238,6 +249,218 @@ Future<DevocionalProvider> _pumpDevocionalesPage(
 }
 
 void main() {
+  testWidgets('the devotional audio drives the media controls while away', (
+    tester,
+  ) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    await tester.pump(const Duration(seconds: 1));
+    final controller = tester
+        .widget<DevocionalesBottomBar>(find.byType(DevocionalesBottomBar))
+        .ttsAudioController;
+    final media = getService<ITtsMediaSession>() as TtsMediaHandler;
+
+    // Set directly: play() needs a real voice engine.
+    controller.state.value = TtsPlayerState.loading;
+    await tester.pump(const Duration(seconds: 1));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(media.playbackState.value.playing, isTrue);
+    expect(media.mediaItem.value!.title, isNotEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 1));
+
+    controller.state.value = TtsPlayerState.completed;
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      media.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  TtsAudioController pageController(WidgetTester tester) => tester
+      .widget<DevocionalesBottomBar>(find.byType(DevocionalesBottomBar))
+      .ttsAudioController;
+
+  TtsMediaHandler mediaHandler() =>
+      getService<ITtsMediaSession>() as TtsMediaHandler;
+
+  /// Records what reaches the voice engine.
+  List<String> recordEngine() {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+      call,
+    ) async {
+      calls.add(call.method);
+      return call.method == 'getVoices' ? <Object>[] : 1;
+    });
+    return calls;
+  }
+
+  Future<void> engineEvent(String event) =>
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        'flutter_tts',
+        const StandardMethodCodec().encodeMethodCall(MethodCall(event)),
+        (_) {},
+      );
+
+  Future<void> settlePlayback(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('a slow voice keeps the controls until the engine is done', (
+    tester,
+  ) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    final controller = pageController(tester);
+
+    unawaited(controller.play());
+    await settlePlayback(tester);
+    // Far past the estimated length of this short devotional.
+    await tester.pump(const Duration(minutes: 5));
+    expect(controller.state.value, TtsPlayerState.playing);
+    expect(mediaHandler().playbackState.value.playing, isTrue);
+
+    await engineEvent('speak.onComplete');
+    await settlePlayback(tester);
+    expect(controller.state.value, TtsPlayerState.completed);
+    expect(
+      mediaHandler().playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('a devotional whose end is never reported still completes', (
+    tester,
+  ) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    final controller = pageController(tester);
+
+    unawaited(controller.play());
+    await settlePlayback(tester);
+    await tester.pump(TtsAudioController.minLostEndLimit);
+    await settlePlayback(tester);
+
+    expect(controller.state.value, TtsPlayerState.completed);
+    expect(
+      mediaHandler().playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('switching tabs leaves another reader speaking', (tester) async {
+    final isActive = ValueNotifier(true);
+    final provider = await _pumpDevocionalesPage(
+      tester,
+      heroImageUrl: null,
+      isActive: isActive,
+    );
+    final calls = recordEngine();
+    await settlePlayback(tester);
+
+    isActive.value = false;
+    await settlePlayback(tester);
+    // The other tab's player, which now gets the engine's events.
+    var completed = 0;
+    FlutterTts().setCompletionHandler(() => completed++);
+    calls.clear();
+    isActive.value = true;
+    await settlePlayback(tester);
+    isActive.value = false;
+    await settlePlayback(tester);
+    await engineEvent('speak.onComplete');
+
+    expect(calls, isNot(contains('stop')));
+    expect(completed, 1);
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('stop from the controls closes the player sheet', (tester) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    pageController(tester).state.value = TtsPlayerState.loading;
+    await settlePlayback(tester);
+    expect(find.byType(TtsMiniplayerModal), findsOneWidget);
+
+    await mediaHandler().stop();
+    await settlePlayback(tester);
+
+    expect(find.byType(TtsMiniplayerModal), findsNothing);
+    expect(find.byType(DevocionalesPage), findsOneWidget);
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('voice samples do not drive the devotional player', (
+    tester,
+  ) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    final controller = pageController(tester);
+    controller.state.value = TtsPlayerState.loading;
+    await settlePlayback(tester);
+    controller.state.value = TtsPlayerState.paused;
+    await settlePlayback(tester);
+    // The sheet's buttons have to be on screen to be tapped.
+    await tester.ensureVisible(find.byIcon(Icons.person_outline));
+    await settlePlayback(tester);
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await settlePlayback(tester);
+    expect(find.byType(VoiceSelectorDialog), findsOneWidget);
+    expect(controller.isPlayingSample, isTrue);
+    await engineEvent('speak.onStart');
+    expect(controller.state.value, TtsPlayerState.paused);
+
+    await tester.tapAt(const Offset(200, 5));
+    await settlePlayback(tester);
+    expect(find.byType(VoiceSelectorDialog), findsNothing);
+    expect(controller.isPlayingSample, isFalse);
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('closing the player leaves a dialog over it open',
+      (tester) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    pageController(tester).state.value = TtsPlayerState.loading;
+    await settlePlayback(tester);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(TtsMiniplayerModal)),
+        builder: (_) => const AlertDialog(title: Text('on top')),
+      ),
+    );
+    await settlePlayback(tester);
+
+    await mediaHandler().stop();
+    await settlePlayback(tester);
+
+    expect(find.text('on top'), findsOneWidget);
+    expect(find.byType(TtsMiniplayerModal, skipOffstage: false), findsNothing);
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {

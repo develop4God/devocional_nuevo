@@ -3,6 +3,7 @@ import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
 import 'package:devocional_nuevo/services/tts/bible_reader_tts_text_builder.dart';
 import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
+import 'package:devocional_nuevo/widgets/tts_miniplayer_route.dart';
 import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
 import 'package:flutter/material.dart';
 
@@ -17,7 +18,7 @@ import 'package:flutter/material.dart';
 ///
 /// All dependencies ([IAnalyticsService]) are injected at construction time
 /// — no inline [getService] calls inside handlers or closures.
-class BibleReaderTtsMiniplayerPresenter {
+class BibleReaderTtsMiniplayerPresenter with TtsMiniplayerRoute {
   final TtsAudioController ttsAudioController;
 
   /// Injected analytics service — resolved once by the page, not inline.
@@ -32,25 +33,6 @@ class BibleReaderTtsMiniplayerPresenter {
   final Future<void> Function(BuildContext, String, String)?
       onShowVoiceSelector;
 
-  /// Whether the TTS mini-player modal is currently visible.
-  bool get isShowing => _shouldAutoCloseOnCompletion;
-
-  /// The single source of truth for modal presence: true from open until close.
-  /// Prevents duplicate modals and duplicate pop attempts.
-  bool _shouldAutoCloseOnCompletion = false;
-
-  ModalRoute<Object?>? _route;
-
-  /// False when another screen or dialog covers the player.
-  bool get isOnTop => _route?.isCurrent ?? true;
-
-  /// Removes the player from under the screen covering it.
-  void removeCovered() {
-    final route = _route;
-    if (route == null || !route.isActive) return;
-    route.navigator?.removeRoute(route);
-  }
-
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
     required IAnalyticsService analyticsService,
@@ -64,10 +46,9 @@ class BibleReaderTtsMiniplayerPresenter {
     BuildContext context,
     BibleReaderState Function() getCurrentState,
   ) {
-    if (!context.mounted || _shouldAutoCloseOnCompletion) return;
+    if (!context.mounted || isShowing) return;
 
-    _shouldAutoCloseOnCompletion = true;
-    _route = null;
+    markShowing();
 
     showModalBottomSheet(
       context: context,
@@ -76,7 +57,7 @@ class BibleReaderTtsMiniplayerPresenter {
       isScrollControlled: false,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) {
-        _route = ModalRoute.of(ctx);
+        captureRoute(ctx);
         return ValueListenableBuilder<TtsPlayerState>(
           valueListenable: ttsAudioController.state,
           builder: (context, state, _) {
@@ -103,7 +84,7 @@ class BibleReaderTtsMiniplayerPresenter {
                           playbackRates: ttsAudioController.supportedRates,
                           onStop: () {
                             ttsAudioController.stop();
-                            _shouldAutoCloseOnCompletion = false;
+                            resetModalState();
                             if (Navigator.canPop(ctx)) {
                               Navigator.of(ctx).pop();
                             }
@@ -163,33 +144,11 @@ class BibleReaderTtsMiniplayerPresenter {
                             } else {
                               // Fallback inline path (e.g. when presenter is
                               // used outside a BibleReaderPage context).
-                              await showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(28),
-                                  ),
-                                ),
-                                builder: (voiceCtx) => FractionallySizedBox(
-                                  heightFactor: 0.8,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom: MediaQuery.of(
-                                        voiceCtx,
-                                      ).viewInsets.bottom,
-                                    ),
-                                    child: VoiceSelectorDialog(
-                                      language: languageCode,
-                                      sampleText: sampleText,
-                                      onVoiceSelected: (name, locale) {
-                                        debugPrint(
-                                          '[BibleReaderTts] Voice tapped for preview: $name ($locale)',
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
+                              await showVoiceSampleSheet(
+                                context,
+                                controller: ttsAudioController,
+                                language: languageCode,
+                                sampleText: sampleText,
                               );
                             }
                           },
@@ -203,18 +162,9 @@ class BibleReaderTtsMiniplayerPresenter {
           },
         );
       },
-    ).whenComplete(() {
-      _shouldAutoCloseOnCompletion = false;
-    });
-  }
-
-  /// Reset the modal showing state without disposing resources.
-  void resetModalState() {
-    _shouldAutoCloseOnCompletion = false;
+    ).whenComplete(resetModalState);
   }
 
   /// Clean up resources.
-  void dispose() {
-    _shouldAutoCloseOnCompletion = false;
-  }
+  void dispose() => resetModalState();
 }

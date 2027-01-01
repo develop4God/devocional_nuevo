@@ -1646,6 +1646,36 @@ void main() {
       expect(
           service.contains('static ShareImageService get instance'), isFalse);
     });
+
+    test('TtsMediaHandler is registered under its interface only', () async {
+      final service = await File(
+        'lib/services/tts_media_handler.dart',
+      ).readAsString();
+      expect(service.contains('static TtsMediaHandler'), isFalse);
+
+      final locator = await File(
+        'lib/services/service_locator.dart',
+      ).readAsString();
+      expect(
+        locator.contains('registerLazySingleton<ITtsMediaSession>'),
+        isTrue,
+      );
+      expect(
+        locator.contains('registerLazySingleton<ITtsAudioFocus>'),
+        isTrue,
+      );
+      final focus = await File(
+        'lib/services/tts_audio_focus.dart',
+      ).readAsString();
+      expect(focus.contains('static TtsAudioFocus'), isFalse);
+      for (final page in [
+        'lib/pages/bible_reader_page.dart',
+        'lib/pages/devocionales_page.dart',
+      ]) {
+        final content = await File(page).readAsString();
+        expect(content.contains('TtsMediaHandler('), isFalse, reason: page);
+      }
+    });
   });
 }
 

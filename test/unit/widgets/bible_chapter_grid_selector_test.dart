@@ -10,13 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/test_helpers.dart';
 
 void main() {
-  group('Bible Chapter Grid Selector Tests', () {
-    setUp(() {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
-      registerTestServices();
-    });
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    registerTestServices();
+  });
 
+  group('Bible Chapter Grid Selector Tests', () {
     testWidgets('Should display grid with correct number of chapters', (
       WidgetTester tester,
     ) async {
