@@ -360,9 +360,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         chapter: state.selectedChapter,
       );
 
-  /// Stops at the end of the book, when the reader has moved to another
-  /// chapter, and while the actions for selected verses, a selector or another
-  /// screen are open over the page.
+  /// Stops at the end of the book, when the engine never reported the end of
+  /// the chapter, when the reader has moved to another chapter, and while the
+  /// actions for selected verses, a selector or another screen are open over
+  /// the page.
   bool get _canContinueToNextChapter {
     final state = _controller.state;
     // The player is itself a route over the page.
@@ -371,6 +372,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         : ModalRoute.of(context)?.isCurrent ?? true;
     return !_bottomSheetOpen &&
         uncovered &&
+        // An engine that went silent would go through the whole book.
+        !_ttsAudioController.endedWithoutEngine &&
         _spokenChapter == _chapterOf(state) &&
         (state.selectedChapter ?? 0) < state.maxChapter;
   }

@@ -11,6 +11,7 @@ import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
 import 'package:devocional_nuevo/services/tts_media_handler.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -29,6 +30,11 @@ class _RecordingController extends TtsAudioController {
 
   /// Leaves a seek paused, as while the engine is still answering.
   bool holdRestart = false;
+  bool _restarting = false;
+
+  @override
+  bool get isPausedToRestart =>
+      _restarting && state.value != TtsPlayerState.loading;
 
   @override
   Future<void> play() async => calls.add('play');
@@ -36,6 +42,7 @@ class _RecordingController extends TtsAudioController {
   @override
   Future<void> pause() async {
     calls.add('pause');
+    _restarting = false;
     state.value = TtsPlayerState.paused;
   }
 
@@ -49,6 +56,7 @@ class _RecordingController extends TtsAudioController {
   Future<void> seek(Duration position) async {
     calls.add('seek ${position.inSeconds}');
     if (waitForEngineCompletion && state.value == TtsPlayerState.playing) {
+      _restarting = true;
       state.value = TtsPlayerState.paused;
       currentPosition.value = position;
       if (!holdRestart) state.value = TtsPlayerState.loading;
@@ -299,6 +307,50 @@ void main() {
       expect(states.map((s) => s.playing), everyElement(isTrue));
     });
 
+    test('a second seek while the voice is loading keeps the service',
+        () async {
+      // The real controller: it queues that seek and restarts once more.
+      final real = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      )..setText(List.filled(200, 'word').join(' '));
+      addTearDown(real.dispose);
+      var loads = 0;
+      real.state.addListener(() {
+        if (real.state.value == TtsPlayerState.loading) loads++;
+      });
+      Future<void> until(bool Function() done) async {
+        for (var i = 0; i < 200 && !done(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(done(), isTrue);
+      }
+
+      bool playing() => real.state.value == TtsPlayerState.playing;
+      handler.attach(real, title: () => 'Juan 3');
+      unawaited(real.play());
+      await until(playing);
+      await handler.seek(const Duration(seconds: 10));
+      await until(() => loads == 2);
+      states.clear();
+      focus.log.clear();
+      await handler.seek(const Duration(seconds: 30));
+      await until(() => loads == 3 && playing());
+      await pumpEventQueue();
+
+      expect(
+        real.currentPosition.value,
+        greaterThanOrEqualTo(const Duration(seconds: 30)),
+      );
+      expect(states, isNotEmpty);
+      expect(states.map((s) => s.playing), everyElement(isTrue));
+      expect(focus.log, isEmpty);
+
+      await real.pause();
+      expect(current().playing, isFalse);
+    });
+
     test('swiping the app away stops only audio that is not playing', () async {
       attach();
       controller.state.value = TtsPlayerState.playing;
@@ -450,6 +502,37 @@ void main() {
       attach();
       controller.state.value = TtsPlayerState.playing;
       expect(current().playing, isTrue);
+    });
+
+    test('without media controls, leaving the app pauses and it is reported',
+        () async {
+      final errors = <Object>[];
+      handler = TtsMediaHandler(
+        startService: (_) async => throw StateError('no service'),
+        reportError: (error, _) => errors.add(error),
+        audioFocus: focus,
+        translate: (key) => key,
+      );
+      await handler.init();
+      attach();
+      controller.state.value = TtsPlayerState.playing;
+
+      final binding = TestWidgetsFlutterBinding.instance;
+      for (final lifecycle in [
+        AppLifecycleState.resumed,
+        AppLifecycleState.inactive,
+      ]) {
+        binding.handleAppLifecycleStateChanged(lifecycle);
+      }
+      // The notification shade or a system dialog: still in the app.
+      expect(controller.calls, isEmpty);
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      expect(controller.calls, ['pause']);
+      expect(errors, hasLength(1));
+
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     });
 
     test('the locator provides the media session', () {

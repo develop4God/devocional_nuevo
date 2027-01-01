@@ -6,7 +6,7 @@ import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/extensions/string_extensions.dart';
 import 'package:devocional_nuevo/services/i_tts_audio_focus.dart';
 import 'package:devocional_nuevo/services/i_tts_media_session.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, debugPrint;
 
 /// Mirrors the attached [TtsAudioController] into the system media session and
 /// forwards its commands. All playback logic stays in the controller.
@@ -14,9 +14,11 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   TtsMediaHandler({
     Future<void> Function(TtsMediaHandler handler)? startService,
     String Function(String key)? translate,
+    void Function(Object error, StackTrace stack)? reportError,
     required ITtsAudioFocus audioFocus,
   })  : _startService = startService ?? _startAudioService,
         _translate = translate ?? ((key) => key.tr()),
+        _reportError = reportError,
         _audioFocus = audioFocus {
     audioFocus.interruptions.listen((_) => unawaited(pause()));
   }
@@ -27,7 +29,12 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
 
   final Future<void> Function(TtsMediaHandler handler) _startService;
   final String Function(String key) _translate;
+  final void Function(Object error, StackTrace stack)? _reportError;
   final ITtsAudioFocus _audioFocus;
+
+  /// Pauses when the app is left. Only set when the media service failed to
+  /// start: without controls, nothing could stop the voice from outside.
+  AppLifecycleListener? _pauseOnLeave;
 
   TtsAudioController? _controller;
   String Function()? _title;
@@ -39,10 +46,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   Duration _publishedPosition = Duration.zero;
   DateTime _publishedAt = clock.now();
   bool _publishedAdvancing = false;
-
-  /// True while a seek pauses and restarts the controller; that pause must not
-  /// reach the system, or the foreground service would be dropped.
-  bool _seeking = false;
 
   /// A pause that arrived while the controller could not take it: during a
   /// seek's restart, or between two chapters.
@@ -65,8 +68,10 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   Future<void> init() async {
     try {
       await _startService(this);
-    } catch (e) {
+    } catch (e, stack) {
       debugPrint('[TtsMediaHandler] Media controls unavailable: $e');
+      _pauseOnLeave ??= AppLifecycleListener(onHide: () => unawaited(pause()));
+      _reportError?.call(e, stack);
     }
   }
 
@@ -80,7 +85,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
       final previous = _controller;
       _unlisten();
       _controller = controller;
-      _seeking = false;
       _pendingPause = false;
       // The voice engine is shared: only one controller may own it.
       if (previous != null && _isBusy(previous.state.value)) {
@@ -138,15 +142,14 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
     // The page either goes on to the next text (loading) or detaches.
     if (state == TtsPlayerState.completed) return;
     if (state == TtsPlayerState.idle || state == TtsPlayerState.error) {
-      _seeking = false;
       _clear();
       return;
     }
-    if (_seeking) {
-      if (state == TtsPlayerState.paused) return;
-      _seeking = false;
-    }
-    if (_pendingPause && state != TtsPlayerState.paused) {
+    if (controller.isPausedToRestart) {
+      // The pause of a seek must not reach the system, or the foreground
+      // service would be dropped.
+      if (!_pendingPause || state != TtsPlayerState.paused) return;
+    } else if (_pendingPause && state != TtsPlayerState.paused) {
       _pendingPause = false;
       unawaited(controller.pause());
       return;
@@ -234,6 +237,8 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   Future<void> play() async {
     final controller = _controller;
     _pendingPause = false;
+    // A seek is about to start it again.
+    if (controller != null && controller.isPausedToRestart) return;
     // play() on a playing controller would start over, and one during a voice
     // sample would talk over it.
     if (controller == null ||
@@ -255,8 +260,7 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
       return;
     }
     // Paused only to restart from the new position: pause the restart.
-    if (_seeking && state == TtsPlayerState.paused) {
-      _seeking = false;
+    if (controller.isPausedToRestart) {
       _pendingPause = true;
       _publish();
       return;
@@ -264,7 +268,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
     if (state != TtsPlayerState.playing && state != TtsPlayerState.loading) {
       return;
     }
-    _seeking = false;
     await controller.pause();
   }
 
@@ -280,10 +283,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   Future<void> seek(Duration position) async {
     final controller = _controller;
     if (controller == null) return;
-    // Stays true for a second seek made while the first one is restarting.
-    _seeking = _seeking ||
-        (controller.waitForEngineCompletion &&
-            controller.state.value == TtsPlayerState.playing);
     unawaited(controller.seek(position));
   }
 

@@ -7,6 +7,7 @@ import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/utils/tts_chunk_processor.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -817,6 +818,50 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
 
       expect(controller.state.value, TtsPlayerState.playing);
+    });
+
+    test('a long Japanese part is given the time to be read', () {
+      fakeAsync((async) {
+        Completer<int>? speaking;
+        var parts = 0;
+        var stops = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+          call,
+        ) async {
+          if (call.method == 'stop') stops++;
+          if (call.method != 'speak') return 1;
+          parts++;
+          return (speaking = Completer<int>()).future;
+        });
+        final reader = TtsAudioController(
+          flutterTts: FlutterTts(),
+          voiceSettingsService: VoiceSettingsService(),
+          waitForEngineCompletion: true,
+        );
+        // Two parts: 3500 characters, then 500, about three minutes long.
+        reader.setText('あ' * 4000, languageCode: 'ja');
+        unawaited(reader.play());
+        async.elapse(const Duration(seconds: 5));
+        expect(parts, 1);
+        reader.state.value = TtsPlayerState.playing;
+        speaking!.complete(1);
+        async.elapse(const Duration(seconds: 5));
+        expect(parts, 2);
+
+        async.elapse(const Duration(minutes: 3));
+        expect(reader.state.value, TtsPlayerState.playing);
+
+        // Nothing came: it ends, and the engine is told to be quiet.
+        stops = 0;
+        async.elapse(const Duration(minutes: 10));
+        expect(reader.state.value, TtsPlayerState.completed);
+        expect(reader.endedWithoutEngine, isTrue);
+        expect(stops, 1);
+        reader.flutterTts.cancelHandler!();
+        expect(reader.state.value, TtsPlayerState.completed);
+        reader.dispose();
+      });
     });
 
     test('a speed change during the first part still finishes a long text',

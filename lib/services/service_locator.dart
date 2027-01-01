@@ -3,6 +3,7 @@
 library;
 
 import 'package:bible_reader_core/bible_reader_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:devocional_nuevo/debug/i_debug_spiritual_stats_service.dart';
 import 'package:devocional_nuevo/repositories/devocional_repository.dart';
 import 'package:devocional_nuevo/repositories/devocional_repository_impl.dart';
@@ -178,7 +179,15 @@ Future<void> setupServiceLocator() async {
   locator.registerLazySingleton<ITtsService>(() => TtsService());
   locator.registerLazySingleton<ITtsAudioFocus>(() => TtsAudioFocus());
   locator.registerLazySingleton<ITtsMediaSession>(
-    () => TtsMediaHandler(audioFocus: locator.get<ITtsAudioFocus>()),
+    () => TtsMediaHandler(
+      audioFocus: locator.get<ITtsAudioFocus>(),
+      reportError: (error, stack) => FirebaseCrashlytics.instance.recordError(
+        error,
+        stack,
+        fatal: false,
+        reason: 'TTS media controls unavailable',
+      ),
+    ),
   );
   locator.registerLazySingleton<IAnalyticsService>(() => AnalyticsService());
   locator.registerLazySingleton<IUpdatePreferences>(

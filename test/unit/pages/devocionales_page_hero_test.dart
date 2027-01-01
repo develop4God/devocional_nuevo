@@ -340,6 +340,28 @@ void main() {
     await _settleDevocionalesPage(tester, provider);
   });
 
+  testWidgets('a devotional whose end is never reported still completes', (
+    tester,
+  ) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    final controller = pageController(tester);
+
+    unawaited(controller.play());
+    await settlePlayback(tester);
+    await tester.pump(TtsAudioController.minLostEndLimit);
+    await settlePlayback(tester);
+
+    expect(controller.state.value, TtsPlayerState.completed);
+    expect(
+      mediaHandler().playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
   testWidgets('switching tabs leaves another reader speaking', (tester) async {
     final isActive = ValueNotifier(true);
     final provider = await _pumpDevocionalesPage(

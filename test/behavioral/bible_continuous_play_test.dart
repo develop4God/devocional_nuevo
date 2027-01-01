@@ -9,6 +9,7 @@ import 'package:devocional_nuevo/blocs/bible_note_bloc.dart';
 import 'package:devocional_nuevo/blocs/bible_note_state.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_bloc.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_event.dart';
+import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/pages/bible_reader_page.dart';
 import 'package:devocional_nuevo/services/i_tts_media_session.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
@@ -640,6 +641,20 @@ void main() {
     expect(find.text('Juan 1'), findsWidgets);
   });
 
+  testWidgets('leaves no timer behind when left during a long chapter', (
+    tester,
+  ) async {
+    db.versesPerChapter = 400;
+    await openReader(tester);
+    await pressPlay(tester);
+
+    // The test fails by itself if a timer is still pending at its end.
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+
+    expect(engine.spoken, hasLength(1));
+  });
+
   testWidgets('starts nothing after the page is left', (tester) async {
     await openReader(tester);
     await pressPlay(tester);
@@ -727,6 +742,68 @@ void main() {
         media().playbackState.value.processingState,
         AudioProcessingState.idle,
       );
+    });
+
+    testWidgets('are cleared when the engine never reports the end', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await pressPlay(tester);
+
+      await tester.pump(TtsAudioController.minLostEndLimit);
+      await settle(tester);
+
+      expect(
+        media().playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
+      expect(miniplayer, findsNothing);
+      // A silent engine must not go through the whole book.
+      expect(engine.spoken, hasLength(1));
+
+      await pressPlay(tester);
+      await finishChapter(tester);
+      expect(engine.spoken.last, contains('500-2'));
+    });
+
+    testWidgets('are cleared when the last part of a chapter goes silent', (
+      tester,
+    ) async {
+      db.versesPerChapter = 400;
+      await openReader(tester);
+      await pressPlay(tester);
+      final chapterLength = 400 * 'Texto 500-1 '.length;
+      while (engine.spoken.join(' ').length < chapterLength) {
+        await finishChapter(tester);
+      }
+
+      await tester.pump(const Duration(minutes: 20));
+      await settle(tester);
+
+      expect(
+        media().playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
+      expect(miniplayer, findsNothing);
+      expect(engine.spoken.last, contains('500-1'));
+    });
+
+    testWidgets('a long pause is not taken for a silent engine', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await pressPlay(tester);
+      await tap(tester, find.byIcon(Icons.pause_rounded));
+
+      await tester.pump(TtsAudioController.minLostEndLimit * 2);
+      await settle(tester);
+
+      expect(media().playbackState.value.playing, isFalse);
+      expect(
+        media().playbackState.value.processingState,
+        AudioProcessingState.ready,
+      );
+      expect(miniplayer, findsOneWidget);
     });
 
     testWidgets('stop from the controls closes the player', (tester) async {
