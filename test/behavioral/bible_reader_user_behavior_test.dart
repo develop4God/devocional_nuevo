@@ -489,6 +489,85 @@ void main() {
         return load;
       }
 
+      testWidgets('a replaced book pick opens no grid, the new one does', (
+        tester,
+      ) async {
+        final exodus = await holdLoad(tester, 1);
+        final obadiah = Completer<List<Map<String, dynamic>>>();
+        when(() => mockDbService.getChapterVerses(31, 1))
+            .thenAnswer((_) => obadiah.future);
+        await pickBook(tester, 'Abdías');
+
+        exodus.complete(verseRows('Exodus one', 10));
+        await tester.pumpAndSettle();
+        expect(chapterGrid, findsNothing);
+        expect(verseGrid, findsNothing);
+
+        obadiah.complete(verseRows('Obadiah', 21));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<BibleVerseGridSelector>(verseGrid).totalVerses,
+          21,
+        );
+      });
+
+      testWidgets('next chapter tapped while the book loads opens no grid', (
+        tester,
+      ) async {
+        when(
+          () => mockReaderService.navigateToNextChapter(
+            currentBookNumber: any(named: 'currentBookNumber'),
+            currentChapter: any(named: 'currentChapter'),
+            books: any(named: 'books'),
+          ),
+        ).thenAnswer((_) async => {'bookNumber': 2, 'chapter': 2});
+        final load = await holdLoad(tester, 1);
+
+        await tester.tap(find.byIcon(Icons.arrow_forward_ios));
+        await tester.pumpAndSettle();
+        load.complete(verseRows('Exodus one', 10));
+        await tester.pumpAndSettle();
+
+        expect(chapterGrid, findsNothing);
+        expect(verseGrid, findsNothing);
+      });
+
+      testWidgets('another chapter picked while one loads opens no grid', (
+        tester,
+      ) async {
+        when(() => mockDbService.getChapterVerses(2, 3))
+            .thenAnswer((_) async => verseRows('Exodus three', 12));
+        final load = await holdLoad(tester, 2);
+
+        tester
+            .widget<BibleReaderSelectorBar>(find.byType(BibleReaderSelectorBar))
+            .onChapterTap();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(
+          find.descendant(of: chapterGrid, matching: find.text('3')),
+        );
+        await tester.pumpAndSettle();
+        load.complete(verseRows('Exodus two', 30));
+        await tester.pumpAndSettle();
+
+        expect(verseGrid, findsNothing);
+      });
+
+      for (final (step, chapter) in [('book', 1), ('chapter', 2)]) {
+        testWidgets('leaving the page while the $step loads does not throw', (
+          tester,
+        ) async {
+          final load = await holdLoad(tester, chapter);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          load.complete(verseRows('Late', 5));
+          await tester.pump(const Duration(milliseconds: 200));
+
+          expect(tester.takeException(), isNull);
+        });
+      }
+
       for (final (step, chapter) in [('book', 1), ('chapter', 2)]) {
         testWidgets('going back while the $step loads opens no grid', (
           tester,
@@ -526,31 +605,6 @@ void main() {
             expect(verseGrid, findsNothing);
           },
         );
-      }
-
-      for (final (step, chapter) in [('book', 1), ('chapter', 2)]) {
-        testWidgets('leaving the page while the $step loads does not throw', (
-          tester,
-        ) async {
-          final load = Completer<List<Map<String, dynamic>>>();
-          when(() => mockDbService.getChapterVerses(2, chapter))
-              .thenAnswer((_) => load.future);
-          await pumpBiblePage(tester);
-          await pickBook(tester, 'Éxodo');
-          if (step == 'chapter') {
-            await tester.tap(
-              find.descendant(of: chapterGrid, matching: find.text('2')),
-            );
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-          }
-
-          await tester.pumpWidget(const SizedBox.shrink());
-          load.complete(verseRows('Late', 5));
-          await tester.pump(const Duration(milliseconds: 200));
-
-          expect(tester.takeException(), isNull);
-        });
       }
     });
 
