@@ -90,6 +90,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   late BibleVersionsBloc _versionsBloc;
   bool _bottomSheetOpen = false;
   final ItemScrollController _itemScrollController = ItemScrollController();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ItemPositionsListener _itemPositionsListener =
       ItemPositionsListener.create();
 
@@ -404,11 +405,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   }
 
   /// Whether a follow-up grid may open after a load: false once the user has
-  /// left the page, opened another dialog or sheet over it, or moved to a
-  /// different book or chapter than the one picked.
+  /// left the page, opened another dialog, sheet or the versions drawer over
+  /// it, or moved to a different book or chapter than the one picked. Leaving
+  /// the Bible tab disposes the page, so [mounted] covers that.
   bool _canChainPicker(int? bookNumber, int chapter) =>
       mounted &&
       (ModalRoute.of(context)?.isCurrent ?? false) &&
+      // The end drawer is not a route, so the check above cannot see it.
+      !(_scaffoldKey.currentState?.isEndDrawerOpen ?? false) &&
       _controller.state.selectedBookNumber == bookNumber &&
       _controller.state.selectedChapter == chapter;
 
@@ -1160,6 +1164,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: themeState.systemUiOverlayStyle,
           child: Scaffold(
+            key: _scaffoldKey,
             appBar: PreferredSize(
               preferredSize: const Size.fromHeight(kToolbarHeight),
               child: CustomAppBar(

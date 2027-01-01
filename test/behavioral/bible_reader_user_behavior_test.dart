@@ -228,6 +228,7 @@ void main() {
       ({String bookName, int chapter, int verse})? initialReference,
       List<BibleNote> notes = const [],
       bool pushed = false,
+      ValueNotifier<bool>? bibleTabActive,
     }) async {
       final page = BibleReaderPage(
         versions: mockVersions,
@@ -249,7 +250,24 @@ void main() {
           // main.dart's tree — otherwise a modal route opened from within
           // another modal route (viewer -> editor) lands as a sibling route
           // without these ancestors, throwing ProviderNotFoundException.
-          child: MaterialApp(home: pushed ? const Scaffold() : page),
+          child: MaterialApp(
+            home: bibleTabActive != null
+                // Mirrors AppNavigationShell: leaving the Bible tab replaces
+                // the page in its IndexedStack slot, which disposes it.
+                ? ValueListenableBuilder<bool>(
+                    valueListenable: bibleTabActive,
+                    builder: (_, active, __) => IndexedStack(
+                      index: active ? 1 : 0,
+                      children: [
+                        const Scaffold(),
+                        active ? page : const SizedBox.shrink(),
+                      ],
+                    ),
+                  )
+                : pushed
+                    ? const Scaffold()
+                    : page,
+          ),
         ),
       );
       if (pushed) {
@@ -473,11 +491,16 @@ void main() {
         WidgetTester tester,
         int chapter, {
         bool pushed = false,
+        ValueNotifier<bool>? bibleTabActive,
       }) async {
         final load = Completer<List<Map<String, dynamic>>>();
         when(() => mockDbService.getChapterVerses(2, chapter))
             .thenAnswer((_) => load.future);
-        await pumpBiblePage(tester, pushed: pushed);
+        await pumpBiblePage(
+          tester,
+          pushed: pushed,
+          bibleTabActive: bibleTabActive,
+        );
         await pickBook(tester, 'Éxodo');
         if (chapter == 2) {
           await tester.tap(
@@ -584,6 +607,45 @@ void main() {
           expect(chapterGrid, findsNothing);
           expect(verseGrid, findsNothing);
         });
+
+        testWidgets('switching tabs while the $step loads opens no grid', (
+          tester,
+        ) async {
+          final tab = ValueNotifier<bool>(true);
+          addTearDown(tab.dispose);
+          final load = await holdLoad(tester, chapter, bibleTabActive: tab);
+
+          tab.value = false;
+          await tester.pump();
+          load.complete(verseRows('Late', 5));
+          await tester.pumpAndSettle();
+          // Drain the disposed page's delayed scroll-to-top.
+          await tester.pump(const Duration(milliseconds: 200));
+
+          expect(
+            find.byType(BibleReaderPage, skipOffstage: false),
+            findsNothing,
+          );
+          expect(chapterGrid, findsNothing);
+          expect(verseGrid, findsNothing);
+        });
+
+        testWidgets(
+          'versions drawer opened while the $step loads gets no grid on top',
+          (tester) async {
+            final load = await holdLoad(tester, chapter);
+
+            await tester.tap(find.byIcon(Icons.menu));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            load.complete(verseRows('Late', 5));
+            await tester.pumpAndSettle();
+
+            expect(find.byType(BibleReaderDrawer), findsOneWidget);
+            expect(chapterGrid, findsNothing);
+            expect(verseGrid, findsNothing);
+          },
+        );
 
         testWidgets(
           'a dialog opened while the $step loads gets no grid on top',
