@@ -45,10 +45,41 @@ class TtsAudioController {
   /// last chunk so the handler fires normally at the end of playback.
   bool _suppressTtsCompletion = false;
 
+  /// Set by a seek to the end while paused.
+  bool _seekedToEnd = false;
+
+  /// True while a seek is restarting playback.
+  bool _seekRestarting = false;
+
+  /// The latest seek made during that restart.
+  Duration? _queuedSeek;
+
   /// Guard against concurrent play() invocations caused by rapid button presses
   /// or stress-test scenarios. A second call while one is already running is
   /// silently dropped instead of corrupting the TTS engine state.
   bool _playInProgress = false;
+
+  /// Completes when the [play] call in progress returns.
+  Completer<void>? _playInFlight;
+
+  /// Resolves once no [play] call is in progress, so a new one is not dropped.
+  /// A multi-chunk play() is still cleaning up when completion is reported.
+  Future<void> get playSettled => _playInFlight?.future ?? Future.value();
+
+  /// When true, only the engine can report completion. The progress timer runs
+  /// on an estimated duration, so with a slow voice or speed it reaches the end
+  /// while the text is still being read; it then holds the position at the end
+  /// instead of completing.
+  final bool waitForEngineCompletion;
+
+  /// Creates the instance that takes over the engine's events, see
+  /// [reattachTts].
+  final FlutterTts Function() _createTts;
+
+  /// Completion events still to come for parts before the last one. Only used
+  /// with [waitForEngineCompletion]: the plugin returns from speak() before it
+  /// sends the event, so [_suppressTtsCompletion] is off too early.
+  int _partCompletionsLeft = 0;
 
   // Progress notifiers for miniplayer
   final ValueNotifier<Duration> currentPosition = ValueNotifier(Duration.zero);
@@ -56,9 +87,9 @@ class TtsAudioController {
   final ValueNotifier<double> playbackRate = ValueNotifier(1.0);
 
   /// Tracks the word being spoken and publishes its global character offset.
-  /// ADDITIVE and decoupled: the controller only forwards raw progress events
-  /// to it and tells it the current segment. Nothing in the playback path reads
-  /// [TtsWordTracker.spokenCharOffset], so it cannot affect play/pause/stop/seek.
+  /// The controller forwards raw progress events to it and tells it the current
+  /// segment. Playback reads [TtsWordTracker.spokenCharOffset] only to resume
+  /// when [waitForEngineCompletion] audio outlasts its estimated time.
   final TtsWordTracker wordTracker = TtsWordTracker();
 
   /// Cadence of the progress timer, and therefore of the position/offset
@@ -115,7 +146,10 @@ class TtsAudioController {
     required this.flutterTts,
     required VoiceSettingsService voiceSettingsService,
     TtsChunkProcessor? chunkProcessor,
+    this.waitForEngineCompletion = false,
+    FlutterTts Function() createTts = FlutterTts.new,
   })  : _voiceSettingsService = voiceSettingsService,
+        _createTts = createTts,
         _processor = chunkProcessor ?? TtsChunkProcessor() {
     // Cargar el rate guardado usando VoiceSettingsService
     try {
@@ -159,7 +193,7 @@ class TtsAudioController {
   /// handler fields and the static channel — so the old object is simply
   /// garbage-collected.
   void reattachTts() {
-    flutterTts = FlutterTts();
+    flutterTts = _createTts();
     _registerHandlers();
     debugPrint('🔁 [TTS Controller] Re-attached flutter_tts channel');
   }
@@ -189,6 +223,17 @@ class TtsAudioController {
       debugPrint('🎬 [TTS Controller] Timer started successfully');
     });
     flutterTts.setCompletionHandler(() {
+      if (waitForEngineCompletion) {
+        // E.g. a voice sample that ends while the content is paused.
+        if (state.value != TtsPlayerState.loading &&
+            state.value != TtsPlayerState.playing) {
+          return;
+        }
+        if (_partCompletionsLeft > 0) {
+          _partCompletionsLeft--;
+          return;
+        }
+      }
       // During multi-chunk speaking, intermediate chunks fire the completion
       // handler when they finish.  Suppress it so we don't stop the timer,
       // set state to completed, or reset accumulatedPosition prematurely.
@@ -265,6 +310,7 @@ class TtsAudioController {
     debugPrint(
       '📝 [TTS Controller] setText llamado con ${text.length} caracteres, idioma: $languageCode',
     );
+    _seekedToEnd = false;
     _fullText = text;
     _currentText = text;
     _languageCode = languageCode; // store for voice application in play()
@@ -292,11 +338,14 @@ class TtsAudioController {
       return;
     }
     _playInProgress = true;
+    final inFlight = _playInFlight = Completer<void>();
 
     try {
       await _playInternal();
     } finally {
       _playInProgress = false;
+      _playInFlight = null;
+      inFlight.complete();
     }
   }
 
@@ -338,6 +387,17 @@ class TtsAudioController {
         return;
       }
 
+      if (_seekedToEnd) {
+        _seekedToEnd = false;
+        accumulatedPosition = Duration.zero;
+        _setStateIfNotDisposed(TtsPlayerState.completed);
+        return;
+      }
+
+      // The next chapter starts in loading already. Setting it again below would
+      // overwrite the idle state of a stop() that was under way.
+      final alreadyLoading = state.value == TtsPlayerState.loading;
+
       // ── FIX: Unconditionally reset awaitSpeakCompletion to false ─────────────
       // Under stress a previous multi-chunk play() may have set this to true.
       // If a concurrent or interrupted play() never reached the finally block
@@ -350,11 +410,14 @@ class TtsAudioController {
       );
 
       debugPrint('⏳ [TTS Controller] Cambiando estado a LOADING');
-      _setStateIfNotDisposed(TtsPlayerState.loading);
+      if (!alreadyLoading) {
+        _setStateIfNotDisposed(TtsPlayerState.loading);
+      }
 
       // Obtener y aplicar la velocidad guardada usando VoiceSettingsService
       final double settingsRate =
           await _voiceSettingsService.getSavedSpeechRate();
+      if (_disposed) return;
       final double miniRate =
           VoiceSettingsService.settingsToMini[settingsRate] ??
               _voiceSettingsService.getMiniPlayerRate(settingsRate);
@@ -365,6 +428,10 @@ class TtsAudioController {
         '🎚️ [TTS Controller] Velocidad aplicada: mini=$miniRate (settings=$ttsEngineRate)',
       );
       await flutterTts.setSpeechRate(ttsEngineRate);
+
+      // Where _currentText starts in _fullText.
+      int textOffset = 0;
+      final spokenOffset = wordTracker.spokenCharOffset.value;
 
       // CRITICAL FIX: If resuming from pause (accumulated position > 0),
       // calculate which part of text to speak from accumulated position
@@ -391,6 +458,7 @@ class TtsAudioController {
             ? wordMatches[skipWords].start
             : _fullText!.length;
         _currentText = _fullText!.substring(resumeOffset);
+        textOffset = resumeOffset;
 
         // Word tracker: this utterance starts partway through the full text.
         wordTracker.beginSegment(resumeOffset);
@@ -401,6 +469,15 @@ class TtsAudioController {
         debugPrint(
           '▶️ [TTS Controller] Saltando $skipWords/${wordMatches.length} palabras, quedan ${wordMatches.length - skipWords} palabras',
         );
+      } else if (waitForEngineCompletion &&
+          accumulatedPosition > Duration.zero &&
+          spokenOffset > 0 &&
+          spokenOffset < _fullText!.length) {
+        // Paused after the estimated time ran out: the position no longer says
+        // where the voice was, the last spoken word does.
+        _currentText = _fullText!.substring(spokenOffset);
+        textOffset = spokenOffset;
+        wordTracker.beginSegment(spokenOffset);
       } else {
         // Starting fresh from beginning
         debugPrint('▶️ [TTS Controller] INICIANDO desde el principio');
@@ -412,6 +489,11 @@ class TtsAudioController {
 
       if (_currentText == null || _currentText!.isEmpty) {
         debugPrint('⚠️ [TTS Controller] _currentText vacío — abortando play()');
+        // Nothing left to speak, so the engine will report nothing either.
+        if (waitForEngineCompletion) {
+          accumulatedPosition = Duration.zero;
+          _setStateIfNotDisposed(TtsPlayerState.completed);
+        }
         return;
       }
 
@@ -458,6 +540,11 @@ class TtsAudioController {
         );
       }
 
+      // Right before speaking, because anything that creates a FlutterTts
+      // (e.g. the voice picker) takes the events, and then the end of the
+      // audio would never be reported.
+      if (waitForEngineCompletion) reattachTts();
+
       // Release the guard now. The stale cancel from pause() was suppressed
       // during the 400ms window (it fires once and is done — no re-fire).
       // The cancel from the flush above is also suppressed by the guard.
@@ -478,6 +565,8 @@ class TtsAudioController {
       // moment the utterance is *queued* and the next speak() immediately
       // cancels the previous one (the bug the user saw).
       isMultiChunk = chunks.length > 1;
+      _partCompletionsLeft = chunks.length - 1;
+      int partStart = 0;
       if (isMultiChunk) {
         await flutterTts.awaitSpeakCompletion(true);
         _suppressTtsCompletion = true;
@@ -506,6 +595,13 @@ class TtsAudioController {
             debugPrint(
               '🔓 [TTS Controller] Last chunk — completion handler re-enabled',
             );
+          }
+
+          if (waitForEngineCompletion) {
+            // Word offsets are relative to the part being spoken.
+            partStart = _currentText!.indexOf(chunks[i], partStart);
+            wordTracker.beginSegment(textOffset + partStart);
+            partStart += chunks[i].length;
           }
 
           debugPrint(
@@ -709,6 +805,7 @@ class TtsAudioController {
     stopProgressTimer();
     _setNotifierIfNotDisposed(currentPosition, Duration.zero);
     accumulatedPosition = Duration.zero;
+    _seekedToEnd = false;
     wordTracker.reset();
     debugPrint('[TTS Controller] estado actual: ${state.value.toString()}');
   }
@@ -787,6 +884,11 @@ class TtsAudioController {
         debugPrint('⏱️ [TTS Controller] Llegó al final - deteniendo timer');
         _setNotifierIfNotDisposed(currentPosition, totalDuration.value);
         stopProgressTimer();
+        if (waitForEngineCompletion) {
+          // Keeps the position at the end if a later chunk restarts the timer.
+          accumulatedPosition = totalDuration.value;
+          return;
+        }
         // CRITICAL FIX: Set state to completed to trigger "heard" stats
         debugPrint('✅ [TTS Controller] Setting state to COMPLETED');
         _setStateIfNotDisposed(TtsPlayerState.completed);
@@ -843,6 +945,11 @@ class TtsAudioController {
     }
 
     if (position > _fullDuration) position = _fullDuration;
+
+    if (waitForEngineCompletion) {
+      await _seekThroughPlay(position);
+      return;
+    }
 
     // Calculate proportion and estimate words to skip. Use real match
     // positions (not split+rejoin) so the seek offset and the resumed text
@@ -911,6 +1018,86 @@ class TtsAudioController {
     debugPrint('⏩ [TTS Controller] ========== FIN SEEK ==========');
   }
 
+  /// Seek for [waitForEngineCompletion]: restarts through [play], which keeps
+  /// track of the parts, and completes when there is nothing left to speak.
+  Future<void> _seekThroughPlay(Duration position) async {
+    // A play() that has not reached the engine yet, whatever the state says,
+    // or one still loading after it did.
+    final playLoading =
+        (_isPreparingToSpeak && state.value != TtsPlayerState.playing) ||
+            (_playInProgress && state.value == TtsPlayerState.loading);
+    if (_seekRestarting || playLoading) {
+      // The play under way already chose its text: apply this one after it.
+      _queuedSeek = position;
+      currentPosition.value = position;
+      if (!_seekRestarting) {
+        _seekRestarting = true;
+        state.addListener(_onSeekRestartState);
+      }
+      return;
+    }
+    final wasPlaying = state.value == TtsPlayerState.playing;
+    if (wasPlaying) {
+      _seekRestarting = true;
+      await pause();
+      await playSettled;
+      // Stopped, or resumed by another tap, meanwhile.
+      if (_disposed || state.value != TtsPlayerState.paused) {
+        _endSeekRestart();
+        return;
+      }
+      position = _queuedSeek ?? position;
+      _queuedSeek = null;
+    }
+    // The last spoken word no longer says where to resume.
+    wordTracker.reset();
+    // While paused, the next play() finishes instead of starting over.
+    _seekedToEnd = state.value == TtsPlayerState.paused &&
+        !wasPlaying &&
+        position >= _fullDuration;
+    currentPosition.value = position;
+    accumulatedPosition = position;
+    if (!wasPlaying) return;
+
+    if (position < _fullDuration) {
+      state.addListener(_onSeekRestartState);
+      await play();
+    } else {
+      _endSeekRestart();
+      accumulatedPosition = Duration.zero;
+      _setStateIfNotDisposed(TtsPlayerState.completed);
+    }
+  }
+
+  /// The play a seek waits for has started once the state leaves loading.
+  void _onSeekRestartState() {
+    if (state.value == TtsPlayerState.loading) return;
+    final queued = _queuedSeek;
+    _endSeekRestart();
+    if (queued == null) return;
+    if (state.value == TtsPlayerState.playing) {
+      unawaited(seek(queued));
+    } else if (state.value == TtsPlayerState.paused) {
+      // Paused while loading: that play() may still start the old text.
+      unawaited(playSettled.then((_) => _applyAfterPause(queued)));
+    }
+  }
+
+  Future<void> _applyAfterPause(Duration position) async {
+    if (_disposed) return;
+    if (state.value == TtsPlayerState.paused ||
+        state.value == TtsPlayerState.playing) {
+      await seek(position);
+    }
+  }
+
+  void _endSeekRestart() {
+    if (_disposed) return;
+    state.removeListener(_onSeekRestartState);
+    _seekRestarting = false;
+    _queuedSeek = null;
+  }
+
   // Cycle playback rate usando solo VoiceSettingsService
   // FIX: NO recalcular duración - mantener siempre a velocidad 1.0x
   Future<void> cyclePlaybackRate() async {
@@ -919,6 +1106,10 @@ class TtsAudioController {
       debugPrint('🔁 [TTS Controller] Delegando ciclo a VoiceSettingsService');
 
       // Guardamos posición actual para mantenerla después del cambio
+      final textBefore = _fullText;
+      // A play() under way may already have the old rate.
+      final startedLoading =
+          _playInProgress && state.value == TtsPlayerState.loading;
       final Duration previousPosition = currentPosition.value;
 
       // cyclePlaybackRate aplicará el rate en el motor y devolverá el siguiente mini rate
@@ -939,16 +1130,32 @@ class TtsAudioController {
       // FIX: NO recalcular duración - mantener _fullDuration sin cambios
       // La duración siempre refleja tiempo a velocidad 1.0x
 
-      // Mantener posición actual sin ajustes de ratio
-      currentPosition.value = previousPosition;
-      accumulatedPosition = previousPosition;
+      // Keep the position without ratio adjustments. A text loaded during
+      // the await (the next chapter) keeps its own position.
+      if (_fullText == textBefore) {
+        currentPosition.value = previousPosition;
+        accumulatedPosition = previousPosition;
+      }
 
       debugPrint(
         '🔧 [TTS Controller] Duración FIJA: ${_fullDuration.inSeconds}s (no recalculada), pos=${previousPosition.inSeconds}s',
       );
 
       // Si está reproduciendo, reiniciar el audio para aplicar nueva velocidad inmediatamente
-      if (state.value == TtsPlayerState.playing) {
+      // With engine completion the caller pauses a playing voice first. A play()
+      // that was loading is restarted by a seek, which waits for it to start.
+      if (waitForEngineCompletion &&
+          startedLoading &&
+          // A queued drag restarts anyway, and a position at the end would
+          // finish a voice that is slower than the estimate.
+          _queuedSeek == null &&
+          currentPosition.value < _fullDuration &&
+          (state.value == TtsPlayerState.loading ||
+              state.value == TtsPlayerState.playing)) {
+        unawaited(seek(currentPosition.value));
+      }
+
+      if (!waitForEngineCompletion && state.value == TtsPlayerState.playing) {
         debugPrint(
           '[TTS Controller] Reiniciando reproducción para aplicar nueva velocidad: mini=$next (settings=$newSettingsRate)',
         );

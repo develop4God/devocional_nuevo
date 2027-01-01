@@ -33,14 +33,23 @@ class BibleReaderTtsMiniplayerPresenter {
       onShowVoiceSelector;
 
   /// Whether the TTS mini-player modal is currently visible.
-  /// Delegates to [_shouldAutoCloseOnCompletion] as the single source of truth
-  /// for modal presence — avoids a redundant boolean that can desync.
   bool get isShowing => _shouldAutoCloseOnCompletion;
 
-  /// Track whether the modal is currently showing.
-  /// Set to true when the modal opens, false when closed or user dismisses.
+  /// The single source of truth for modal presence: true from open until close.
   /// Prevents duplicate modals and duplicate pop attempts.
   bool _shouldAutoCloseOnCompletion = false;
+
+  ModalRoute<Object?>? _route;
+
+  /// False when another screen or dialog covers the player.
+  bool get isOnTop => _route?.isCurrent ?? true;
+
+  /// Removes the player from under the screen covering it.
+  void removeCovered() {
+    final route = _route;
+    if (route == null || !route.isActive) return;
+    route.navigator?.removeRoute(route);
+  }
 
   BibleReaderTtsMiniplayerPresenter({
     required this.ttsAudioController,
@@ -58,6 +67,7 @@ class BibleReaderTtsMiniplayerPresenter {
     if (!context.mounted || _shouldAutoCloseOnCompletion) return;
 
     _shouldAutoCloseOnCompletion = true;
+    _route = null;
 
     showModalBottomSheet(
       context: context,
@@ -66,33 +76,13 @@ class BibleReaderTtsMiniplayerPresenter {
       isScrollControlled: false,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) {
+        _route = ModalRoute.of(ctx);
         return ValueListenableBuilder<TtsPlayerState>(
           valueListenable: ttsAudioController.state,
           builder: (context, state, _) {
             debugPrint('[BibleTtsMiniplayerModal] 🎵 State changed to: $state');
-            if (state == TtsPlayerState.completed &&
-                _shouldAutoCloseOnCompletion) {
-              debugPrint(
-                '[BibleTtsMiniplayerModal] ✅ TTS Completed - Scheduling modal close',
-              );
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                // Only close if:
-                // 1. Auto-close is still enabled (user didn't explicitly close)
-                // 2. Navigator can still pop (modal is still in the stack)
-                if (_shouldAutoCloseOnCompletion && Navigator.canPop(ctx)) {
-                  debugPrint(
-                    '[BibleTtsMiniplayerModal] 🔚 Closing modal via Navigator.pop()',
-                  );
-                  _shouldAutoCloseOnCompletion = false;
-                  Navigator.of(ctx).pop();
-                } else {
-                  debugPrint(
-                    '[BibleTtsMiniplayerModal] ⚠️ Modal already closing or user dismissed — skipping pop',
-                  );
-                }
-              });
-            }
-
+            // The page alone closes the sheet on completion: it knows whether
+            // the next chapter follows.
             return ValueListenableBuilder<Duration>(
               valueListenable: ttsAudioController.currentPosition,
               builder: (context, currentPos, __) {

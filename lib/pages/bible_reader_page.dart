@@ -106,6 +106,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   // cumulative word counts on every playback tick.
   TtsVerseIndexResolver? _cachedVerseResolver;
   List<Map<String, dynamic>>? _cachedVerses;
+  // Chapter whose text is loaded into TTS. The reader may have moved on since.
+  ({String? version, int? book, int? chapter})? _spokenChapter;
+  // True while the audio was last started by continuous play, not by a tap.
+  bool _autoStarted = false;
   // Guards addPostFrameCallback callbacks after dispose().
   bool _disposed = false;
   // Set while an initialReference scroll-into-view is still owed, so the
@@ -162,6 +166,9 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       flutterTts: flutterTts,
       voiceSettingsService: _voiceSettingsService,
       chunkProcessor: getService<TtsChunkProcessor>(),
+      // The next chapter must not cut off the last verses of this one.
+      waitForEngineCompletion: true,
+      createTts: () => widget.flutterTts ?? FlutterTts(),
     );
     _ttsMiniplayerPresenter = BibleReaderTtsMiniplayerPresenter(
       ttsAudioController: _ttsAudioController,
@@ -281,8 +288,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   ///    on large chapters (Psalm 119 = ~12 kB, 4 chunks).
   ///  • Uses [WidgetsBinding.addPostFrameCallback] to avoid calling
   ///    showModalBottomSheet during a ValueNotifier notification frame.
-  ///  • Explicitly handles [TtsPlayerState.completed] to close the modal
-  ///    instead of relying solely on the modal builder's own close logic.
+  ///  • On [TtsPlayerState.completed], goes on to the next chapter or closes
+  ///    the modal; the modal never closes itself.
   void _handleTtsStateChange() {
     try {
       final s = _ttsAudioController.state.value;
@@ -291,6 +298,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
       // the TTS engine warms up the first chunk).
       if ((s == TtsPlayerState.loading || s == TtsPlayerState.playing) &&
           mounted &&
+          !_autoStarted &&
           !_ttsMiniplayerPresenter.isShowing) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_disposed || !mounted || _ttsMiniplayerPresenter.isShowing) {
@@ -306,28 +314,117 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         });
       }
 
-      // Close modal ONLY when audio completes (not on pause/stop/idle).
-      // This listener runs BEFORE the modal's ValueListenableBuilder (it was
-      // registered first), so resetModalState() here defuses the builder's
-      // own auto-close condition — the pop must happen here, same as
-      // devocionales_page. The postFrameCallback + canPop guard ensures we
-      // only pop the miniplayer sheet, never the page itself.
+      // On completion, go on to the next chapter or close the modal
+      // (never on pause/stop/idle).
       if (s == TtsPlayerState.completed) {
-        if (_ttsMiniplayerPresenter.isShowing) {
-          _ttsMiniplayerPresenter.resetModalState();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!_disposed && mounted && Navigator.canPop(context)) {
-              debugPrint(
-                '🏁 [BibleReader Modal] Closing modal on COMPLETED state (audio finished)',
-              );
-              Navigator.of(context).pop();
-            }
-          });
+        final chapter = _controller.state;
+        debugPrint(
+          '🔁 [ContinuousPlay] Finished ${chapter.selectedBookName} '
+          '${chapter.selectedChapter}/${chapter.maxChapter} '
+          '(continue: $_canContinueToNextChapter, '
+          'verse actions open: $_bottomSheetOpen, '
+          'spoken chapter on screen: ${_spokenChapter == _chapterOf(chapter)})',
+        );
+        if (_canContinueToNextChapter) {
+          unawaited(_continueToNextChapter());
+        } else {
+          _closeMiniplayer();
         }
       }
     } catch (e) {
       debugPrint('[BibleReaderPage] Error en _handleTtsStateChange: $e');
     }
+  }
+
+  /// Closes only the miniplayer sheet, after the frame.
+  void _closeMiniplayer() {
+    if (!_ttsMiniplayerPresenter.isShowing) return;
+    _ttsMiniplayerPresenter.resetModalState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed && mounted) {
+        debugPrint(
+          '🏁 [BibleReader Modal] Closing modal: nothing more to read',
+        );
+        if (!_ttsMiniplayerPresenter.isOnTop) {
+          _ttsMiniplayerPresenter.removeCovered();
+        } else if (Navigator.canPop(context)) {
+          Navigator.of(context).pop();
+        }
+      }
+    });
+  }
+
+  ({String? version, int? book, int? chapter}) _chapterOf(
+    BibleReaderState state,
+  ) =>
+      (
+        version: state.selectedVersion?.dbFileName,
+        book: state.selectedBookNumber,
+        chapter: state.selectedChapter,
+      );
+
+  /// Stops at the end of the book, when the reader has moved to another
+  /// chapter, and while the actions for selected verses, a selector or another
+  /// screen are open over the page.
+  bool get _canContinueToNextChapter {
+    final state = _controller.state;
+    // The player is itself a route over the page.
+    final uncovered = _ttsMiniplayerPresenter.isShowing
+        ? _ttsMiniplayerPresenter.isOnTop
+        : ModalRoute.of(context)?.isCurrent ?? true;
+    return !_bottomSheetOpen &&
+        uncovered &&
+        _spokenChapter == _chapterOf(state) &&
+        (state.selectedChapter ?? 0) < state.maxChapter;
+  }
+
+  Future<void> _continueToNextChapter() async {
+    try {
+      await _ttsAudioController.playSettled;
+      if (_disposed ||
+          _ttsAudioController.state.value != TtsPlayerState.completed) {
+        debugPrint(
+          '🔁 [ContinuousPlay] Cancelled before loading the next chapter '
+          '(${_ttsAudioController.state.value})',
+        );
+        return;
+      }
+      // Loading from here on: the player shows its spinner, play taps don't
+      // restart the old chapter, and stop still works.
+      _autoStarted = true;
+      _ttsAudioController.state.value = TtsPlayerState.loading;
+
+      await _controller.goToNextChapter();
+      if (_disposed || _ttsAudioController.state.value == TtsPlayerState.idle) {
+        debugPrint('🔁 [ContinuousPlay] Left or stopped while loading');
+        return;
+      }
+
+      _scrollToTop();
+      final state = _controller.state;
+      // Otherwise the highlight starts at the last verse of the old chapter.
+      _ttsAudioController.wordTracker.reset();
+      _updateTtsText(state);
+      if (_spokenChapter != _chapterOf(state)) {
+        debugPrint('🔁 [ContinuousPlay] No text to read, ending');
+        await _endContinuousPlay();
+      } else if (_ttsAudioController.state.value == TtsPlayerState.loading) {
+        debugPrint(
+          '🔁 [ContinuousPlay] Playing ${state.selectedBookName} '
+          '${state.selectedChapter}',
+        );
+        unawaited(_ttsAudioController.play());
+      }
+      // Otherwise the voice picker paused it: play reads the new chapter.
+    } catch (e) {
+      debugPrint('[BibleReaderPage] Continuous play failed: $e');
+      if (!_disposed) await _endContinuousPlay();
+    }
+  }
+
+  Future<void> _endContinuousPlay() async {
+    await _ttsAudioController.stop();
+    if (!_disposed) _closeMiniplayer();
   }
 
   // UI helper methods
@@ -835,6 +932,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         version,
       );
       _ttsAudioController.setText(normalized, languageCode: languageCode);
+      _spokenChapter = _chapterOf(state);
       debugPrint(
         '[BibleReader TTS] Texto configurado: ${normalized.length} caracteres, idioma: $languageCode',
       );
@@ -846,6 +944,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     final languageCode = state.selectedVersion?.languageCode ??
         ui.PlatformDispatcher.instance.locale.languageCode;
     final ttsState = _ttsAudioController.state.value;
+    _autoStarted = false;
 
     debugPrint('[BibleReader TTS] ========== HANDLE PLAY/PAUSE ==========');
     debugPrint('[BibleReader TTS] Estado actual: $ttsState');
@@ -960,6 +1059,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     if (sampleText.isEmpty) return;
     if (!context.mounted) return;
 
+    // Between two chapters the next one is about to start: hold it, so it
+    // doesn't read over the voice samples.
+    if (_ttsAudioController.state.value == TtsPlayerState.loading) {
+      await _ttsAudioController.pause();
+      if (!context.mounted) return;
+    }
+    // Voice samples must not count as Bible audio starting.
+    _ttsAudioController.setPlayingSample(true);
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -987,6 +1094,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         ),
       ),
     );
+
+    _ttsAudioController.setPlayingSample(false);
 
     // After the dialog closes (saved or dismissed), re-apply the current
     // saved voice to our TTS instance so the next play() uses it immediately
