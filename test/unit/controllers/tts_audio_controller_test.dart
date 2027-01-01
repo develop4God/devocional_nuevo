@@ -820,7 +820,8 @@ void main() {
       expect(controller.state.value, TtsPlayerState.playing);
     });
 
-    test('a long Japanese part is given the time to be read', () {
+    test('a long Japanese part is given the time to be read', () async {
+      await pumpEventQueue(); // The shared controller is still loading.
       fakeAsync((async) {
         Completer<int>? speaking;
         var parts = 0;
