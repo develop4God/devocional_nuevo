@@ -818,5 +818,54 @@ void main() {
 
       expect(controller.state.value, TtsPlayerState.playing);
     });
+
+    test('a speed change during the first part still finishes a long text',
+        () async {
+      await pumpEventQueue(); // The shared controller is still loading.
+      controller.dispose();
+      // The part being spoken. A stop releases it with no completion event,
+      // and a speak while busy is dropped, as the plugin does.
+      Completer<void>? speaking;
+      var parts = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('flutter_tts'), (
+        call,
+      ) async {
+        if (call.method == 'stop') {
+          speaking?.complete();
+          speaking = null;
+        }
+        if (call.method == 'speak' && speaking == null) {
+          parts++;
+          await (speaking = Completer<void>()).future;
+        }
+        return 1;
+      });
+      controller = TtsAudioController(
+        flutterTts: FlutterTts(),
+        voiceSettingsService: VoiceSettingsService(),
+        waitForEngineCompletion: true,
+      );
+      Future<void> settle() =>
+          Future<void>.delayed(const Duration(milliseconds: 100));
+      controller.setText(List.filled(800, 'word').join(' '));
+      unawaited(controller.play());
+      for (var i = 0; i < 100 && parts == 0; i++) {
+        await settle();
+      }
+      controller.state.value = TtsPlayerState.playing;
+
+      await controller.cyclePlaybackRate();
+      for (var i = 0; i < 5 && speaking != null; i++) {
+        final part = speaking!;
+        speaking = null;
+        part.complete();
+        controller.flutterTts.completionHandler!();
+        await settle();
+      }
+
+      expect(parts, greaterThan(1));
+      expect(controller.state.value, TtsPlayerState.completed);
+    });
   });
 }
