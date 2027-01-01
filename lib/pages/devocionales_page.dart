@@ -27,6 +27,7 @@ import 'package:devocional_nuevo/services/i_feature_hints_service.dart';
 import 'package:devocional_nuevo/services/devocionales_tracking.dart';
 import 'package:devocional_nuevo/services/deep_link_handler.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
+import 'package:devocional_nuevo/services/i_tts_media_session.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/supporter_pet_service.dart';
 import 'package:devocional_nuevo/services/tts/devocional_tts_sections.dart';
@@ -101,6 +102,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
   final DevocionalesTracking _tracking = DevocionalesTracking();
   final FlutterTts _flutterTts = FlutterTts();
   late final TtsAudioController _ttsAudioController;
+  late final ITtsMediaSession _mediaSession = getService<ITtsMediaSession>();
   late final DevocionalTtsMiniplayerPresenter _ttsMiniplayerPresenter;
   late final TtsAutoScrollDriver _ttsAutoScrollDriver;
 
@@ -160,6 +162,9 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       flutterTts: _flutterTts,
       voiceSettingsService: getService<VoiceSettingsService>(),
       chunkProcessor: getService<TtsChunkProcessor>(),
+      // The estimate must not end the audio, and its controls, while the
+      // voice is still reading.
+      waitForEngineCompletion: true,
     );
     _ttsMiniplayerPresenter = DevocionalTtsMiniplayerPresenter(
       ttsAudioController: _ttsAudioController,
@@ -513,14 +518,9 @@ class _DevocionalesPageState extends State<DevocionalesPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
+      // Audio keeps playing, driven by the system media controls.
       _tracking.pauseTracking();
       debugPrint('🔄 App paused - tracking and criteria timer paused');
-
-      // Stop audio when going to background to prevent resource issues
-      if (_audioController != null && _audioController!.isActive) {
-        debugPrint('🎵 Pausing audio due to app going to background');
-        _audioController!.pause();
-      }
     } else if (state == AppLifecycleState.resumed) {
       debugPrint('🔄 App resumed - refreshing state');
 
@@ -608,9 +608,6 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     // The RouteAware and isActive paths can both fire for one transition.
     if (_isTopRoute) return;
     _isTopRoute = true;
-    // Another page's FlutterTts instance (e.g. the bible tab) may have
-    // claimed the native callback channel while this page was hidden.
-    _ttsAudioController.reattachTts();
     // Refresh streak when returning to this page (e.g., from ProgressPage)
     _streakFuture = _loadStreak();
 
@@ -643,8 +640,14 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       _audioController!.forceStop();
     }
     // Stop devotional TTS as well — the miniplayer controller is separate
-    // from AudioController and must not keep speaking on another tab.
-    _ttsAudioController.stop();
+    // from AudioController and must not keep speaking on another tab. The
+    // voice engine is shared, so only stop what is this page's own.
+    final ttsState = _ttsAudioController.state.value;
+    if (ttsState != TtsPlayerState.idle &&
+        ttsState != TtsPlayerState.completed &&
+        ttsState != TtsPlayerState.error) {
+      _ttsAudioController.stop();
+    }
   }
 
   void _handleTabVisibilityChange() {
@@ -664,6 +667,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     } catch (_) {}
     widget.isActive?.removeListener(_handleTabVisibilityChange);
     _ttsAutoScrollDriver.dispose();
+    _mediaSession.detach(_ttsAudioController);
     _ttsAudioController.dispose();
     _ttsMiniplayerPresenter.dispose();
     _fontSizeController.removeListener(_onFontSizeChanged);
@@ -1271,6 +1275,14 @@ class _DevocionalesPageState extends State<DevocionalesPage>
     try {
       final s = _ttsAudioController.state.value;
 
+      if (s == TtsPlayerState.loading || s == TtsPlayerState.playing) {
+        _mediaSession.attach(
+          _ttsAudioController,
+          title: () => 'devotionals.devotional_of_the_day'.tr(),
+          onStop: _closeMiniplayer,
+        );
+      }
+
       // Show modal immediately when LOADING starts (instant feedback)
       if ((s == TtsPlayerState.loading || s == TtsPlayerState.playing) &&
           mounted &&
@@ -1290,21 +1302,23 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       // Close modal ONLY when audio completes (not on idle/pause/stop)
       // CRITICAL: idle state happens during voice selection, must keep modal open
       if (s == TtsPlayerState.completed) {
-        if (_ttsMiniplayerPresenter.isShowing) {
-          _ttsMiniplayerPresenter.resetModalState();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && Navigator.canPop(context)) {
-              debugPrint(
-                '🏁 [Modal] Closing modal on COMPLETED state (audio finished)',
-              );
-              Navigator.of(context).pop();
-            }
-          });
-        }
+        _mediaSession.detach(_ttsAudioController);
+        _closeMiniplayer();
       }
     } catch (e) {
       debugPrint('[DevocionalesPage] Error en _handleTtsStateChange: $e');
     }
+  }
+
+  void _closeMiniplayer() {
+    if (!_ttsMiniplayerPresenter.isShowing) return;
+    _ttsMiniplayerPresenter.resetModalState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && Navigator.canPop(context)) {
+        debugPrint('🏁 [Modal] Closing modal: nothing more to read');
+        Navigator.of(context).pop();
+      }
+    });
   }
 
   /// Get the current devotional from BLoC or provider fallback

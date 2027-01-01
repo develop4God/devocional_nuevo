@@ -20,6 +20,7 @@ import 'package:devocional_nuevo/utils/constants/bubble_constants.dart';
 import 'package:devocional_nuevo/repositories/i_bible_version_repository.dart';
 import 'package:devocional_nuevo/services/i_analytics_service.dart';
 import 'package:devocional_nuevo/services/i_user_recency_service.dart';
+import 'package:devocional_nuevo/services/i_tts_media_session.dart';
 import 'package:devocional_nuevo/services/service_locator.dart';
 import 'package:devocional_nuevo/services/tts/bible_reader_tts_text_builder.dart';
 import 'package:devocional_nuevo/services/tts/tts_verse_index_resolver.dart';
@@ -99,6 +100,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   late final BibleReaderTtsMiniplayerPresenter _ttsMiniplayerPresenter;
   late final TtsAutoScrollDriver _ttsAutoScrollDriver;
   late final VoiceSettingsService _voiceSettingsService;
+  late final ITtsMediaSession _mediaSession;
 
   // Cached verse-index resolver for TTS highlight. Rebuilt when the verse list
   // identity changes (a new chapter loads), keyed by the verses list
@@ -108,6 +110,8 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   List<Map<String, dynamic>>? _cachedVerses;
   // Chapter whose text is loaded into TTS. The reader may have moved on since.
   ({String? version, int? book, int? chapter})? _spokenChapter;
+  // Shown by the system media controls.
+  String _spokenTitle = '';
   // True while the audio was last started by continuous play, not by a tap.
   bool _autoStarted = false;
   // Guards addPostFrameCallback callbacks after dispose().
@@ -160,6 +164,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     // ── TTS ──────────────────────────────────────────────────────────────────
     // Resolve all TTS dependencies once at init-time, never inside handlers.
     _voiceSettingsService = getService<VoiceSettingsService>();
+    _mediaSession = getService<ITtsMediaSession>();
     final flutterTts = widget.flutterTts ?? FlutterTts();
 
     _ttsAudioController = TtsAudioController(
@@ -266,6 +271,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   @override
   void dispose() {
     _disposed = true;
+    _mediaSession.detach(_ttsAudioController);
     _ttsAudioController.stop();
     try {
       _ttsAudioController.state.removeListener(_handleTtsStateChange);
@@ -293,6 +299,14 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   void _handleTtsStateChange() {
     try {
       final s = _ttsAudioController.state.value;
+
+      if (s == TtsPlayerState.loading || s == TtsPlayerState.playing) {
+        _mediaSession.attach(
+          _ttsAudioController,
+          title: () => _spokenTitle,
+          onStop: _closeMiniplayer,
+        );
+      }
 
       // Show modal immediately when LOADING starts (instant feedback while
       // the TTS engine warms up the first chunk).
@@ -328,6 +342,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         if (_canContinueToNextChapter) {
           unawaited(_continueToNextChapter());
         } else {
+          _mediaSession.detach(_ttsAudioController);
           _closeMiniplayer();
         }
       }
@@ -927,6 +942,10 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         languageCode,
         version,
       );
+      // Before setText, whose notifiers republish the media controls.
+      _spokenTitle = '${BibleReaderTtsTextBuilder.resolveBookLongName(state)} '
+              '${state.selectedChapter ?? ''}'
+          .trim();
       _ttsAudioController.setText(normalized, languageCode: languageCode);
       _spokenChapter = _chapterOf(state);
       debugPrint(

@@ -1,6 +1,6 @@
 package com.develop4god.devocional_nuevo
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,9 +14,21 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.view.WindowCompat
+import java.lang.ref.WeakReference
 import com.google.firebase.crashlytics.FirebaseCrashlytics // ¡Añade esta importación!
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
+
+    companion object {
+        // A later activity in the same process is not a cold start.
+        private var activityCreatedInProcess = false
+
+        // The engine outlives activities while audio plays. These say which
+        // activity owns its channel handlers, and whether its Dart side has
+        // already asked for the initial link.
+        private var channelOwner: MainActivity? = null
+        private var linkReaderEngine: WeakReference<FlutterEngine>? = null
+    }
 
     // Method channels
     private val CRASHLYTICS_CHANNEL = "com.develop4god.devocional_nuevo/crashlytics"
@@ -88,10 +100,21 @@ class MainActivity : FlutterActivity() {
             "created taskId=$taskId isTaskRoot=$isTaskRoot savedState=${savedInstanceState != null}"
         )
 
-        reportStaleResumeMarkerIfAny()
+        // Only on a cold start: otherwise the last process exit says nothing
+        // about this launch.
+        if (!activityCreatedInProcess) reportStaleResumeMarkerIfAny()
+        activityCreatedInProcess = true
 
         // Check if app was launched with a deep link
         handleIntent(intent)
+
+        // An engine that already asked for the link will not ask again: send it
+        // from onResume, as for a warm start.
+        val engine = flutterEngine
+        if (engine != null && linkReaderEngine?.get() === engine) {
+            if (savedInstanceState == null) pendingWarmLink = initialLink
+            initialLink = null
+        }
     }
     // --- FIN: Soporte para Edge-to-Edge ---
 
@@ -250,6 +273,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        channelOwner = this
 
         // Tu MethodChannel existente
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, GENERAL_CHANNEL).setMethodCallHandler { call, result ->
@@ -283,6 +307,7 @@ class MainActivity : FlutterActivity() {
         deepLinkChannel?.setMethodCallHandler {
                 call, result ->
             if (call.method == "getInitialLink") {
+                linkReaderEngine = WeakReference(flutterEngine)
                 result.success(initialLink)
                 initialLink = null // Clear after reading
             } else {
@@ -301,6 +326,25 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+    }
+
+    // Handlers must not keep a destroyed activity. A newer activity may already
+    // have replaced them, and then they are left alone.
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        if (channelOwner === this) {
+            listOf(
+                GENERAL_CHANNEL,
+                CRASHLYTICS_CHANNEL,
+                DEEP_LINK_CHANNEL,
+                RESUME_WATCHDOG_CHANNEL
+            ).forEach {
+                MethodChannel(flutterEngine.dartExecutor.binaryMessenger, it)
+                    .setMethodCallHandler(null)
+            }
+            channelOwner = null
+        }
+        deepLinkChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {

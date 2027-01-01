@@ -1,4 +1,9 @@
 {
+  "media_controls": {
+    "play": "चलाएँ",
+    "pause": "रोकें",
+    "stop": "बंद करें"
+  },
   "common": {
     "home": "होम",
     "bible": "बाइबिल",

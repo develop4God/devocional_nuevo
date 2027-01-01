@@ -1,4 +1,9 @@
 {
+  "media_controls": {
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "stop": "Detener"
+  },
   "common": {
     "home": "Inicio",
     "bible": "Biblia",

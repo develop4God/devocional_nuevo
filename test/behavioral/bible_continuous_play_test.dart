@@ -3,12 +3,16 @@ library;
 
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:bible_reader_core/bible_reader_core.dart';
 import 'package:devocional_nuevo/blocs/bible_note_bloc.dart';
 import 'package:devocional_nuevo/blocs/bible_note_state.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_bloc.dart';
 import 'package:devocional_nuevo/blocs/theme/theme_event.dart';
 import 'package:devocional_nuevo/pages/bible_reader_page.dart';
+import 'package:devocional_nuevo/services/i_tts_media_session.dart';
+import 'package:devocional_nuevo/services/service_locator.dart';
+import 'package:devocional_nuevo/services/tts_media_handler.dart';
 import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
 import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
 import 'package:flutter/material.dart';
@@ -607,6 +611,108 @@ void main() {
 
     expect(engine.spoken, hasLength(1));
     expect(tester.takeException(), isNull);
+  });
+
+  group('media controls', () {
+    TtsMediaHandler media() =>
+        getService<ITtsMediaSession>() as TtsMediaHandler;
+
+    testWidgets('leaving the app keeps reading and shows the chapter', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await pressPlay(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await settle(tester);
+
+      expect(media().playbackState.value.playing, isTrue);
+      expect(media().mediaItem.value!.title, 'Juan 1');
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    testWidgets('follow the next chapter without being torn down', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await pressPlay(tester);
+      final states = <AudioProcessingState>[];
+      final subscription = media()
+          .playbackState
+          .listen((state) => states.add(state.processingState));
+
+      await finishChapter(tester);
+
+      expect(states, isNot(contains(AudioProcessingState.idle)));
+      expect(media().mediaItem.value!.title, 'Juan 2');
+      unawaited(subscription.cancel());
+    });
+
+    testWidgets('go on to the next chapter while the app is away', (
+      tester,
+    ) async {
+      await openReader(tester);
+      await pressPlay(tester);
+      for (final lifecycle in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(lifecycle);
+      }
+      await settle(tester);
+      final states = <AudioProcessingState>[];
+      final subscription = media()
+          .playbackState
+          .listen((state) => states.add(state.processingState));
+
+      await finishChapter(tester);
+
+      expect(engine.spoken.last, contains('500-2'));
+      expect(media().mediaItem.value!.title, 'Juan 2');
+      expect(states, isNot(contains(AudioProcessingState.idle)));
+      unawaited(subscription.cancel());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    testWidgets('are cleared after the last chapter of a book', (tester) async {
+      await openReader(tester, chapter: 3);
+      await pressPlay(tester);
+
+      await finishChapter(tester);
+
+      expect(
+        media().playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
+    });
+
+    testWidgets('stop from the controls closes the player', (tester) async {
+      await openReader(tester);
+      await pressPlay(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+
+      await media().stop();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+
+      expect(miniplayer, findsNothing);
+      expect(find.byType(BibleReaderPage), findsOneWidget);
+    });
+
+    testWidgets('are cleared when the page is left', (tester) async {
+      await openReader(tester);
+      await pressPlay(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+
+      expect(
+        media().playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
+    });
   });
 
   test('the fake engine speaks to the newest FlutterTts only', () async {

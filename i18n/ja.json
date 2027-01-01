@@ -1,4 +1,9 @@
 {
+  "media_controls": {
+    "play": "再生",
+    "pause": "一時停止",
+    "stop": "停止"
+  },
   "common": {
     "home": "ホーム",
     "bible": "聖書",

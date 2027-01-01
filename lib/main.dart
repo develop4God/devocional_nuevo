@@ -1,6 +1,7 @@
 import 'dart:async' show TimeoutException, unawaited;
 import 'dart:developer' as developer;
 
+import 'package:devocional_nuevo/utils/activity_gate.dart';
 import 'package:devocional_nuevo/blocs/backup_bloc.dart';
 import 'package:devocional_nuevo/blocs/bible_note_bloc.dart';
 import 'package:devocional_nuevo/blocs/bible_note_event.dart';
@@ -40,6 +41,7 @@ import 'package:devocional_nuevo/services/i_encounter_progress_service.dart';
 import 'package:devocional_nuevo/services/backup/i_google_drive_backup_service.dart';
 import 'package:devocional_nuevo/services/iap/i_iap_service.dart';
 import 'package:devocional_nuevo/services/auth_service.dart';
+import 'package:devocional_nuevo/services/i_tts_media_session.dart';
 import 'package:devocional_nuevo/services/notification_service.dart';
 import 'package:devocional_nuevo/services/onboarding_service.dart';
 import 'package:devocional_nuevo/services/remote_config_service.dart';
@@ -148,6 +150,8 @@ void main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
 
+  _startupLog('waiting for an activity');
+  await waitForActivity();
   _startupLog('Firebase.initializeApp() starting');
   await Firebase.initializeApp();
   _startupLog('Firebase.initializeApp() done');
@@ -202,6 +206,9 @@ void main() async {
   _startupLog('setupServiceLocator() starting');
   await setupServiceLocator();
   _startupLog('setupServiceLocator() done');
+
+  // Not awaited: media controls must never hold up or break startup.
+  unawaited(getService<ITtsMediaSession>().init());
 
   try {
     _startupLog('remoteConfigService.initialize() starting');
