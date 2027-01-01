@@ -48,6 +48,7 @@ import 'package:devocional_nuevo/widgets/devocionales/app_bar_constants.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocional_header_widget.dart';
 import 'package:devocional_nuevo/widgets/devocionales/devocionales_page_drawer.dart';
 import 'package:devocional_nuevo/widgets/tts_miniplayer_modal.dart';
+import 'package:devocional_nuevo/widgets/voice_selector_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -380,6 +381,60 @@ void main() {
 
     expect(find.byType(TtsMiniplayerModal), findsNothing);
     expect(find.byType(DevocionalesPage), findsOneWidget);
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('voice samples do not drive the devotional player', (
+    tester,
+  ) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    final controller = pageController(tester);
+    controller.state.value = TtsPlayerState.loading;
+    await settlePlayback(tester);
+    controller.state.value = TtsPlayerState.paused;
+    await settlePlayback(tester);
+    // The sheet's buttons have to be on screen to be tapped.
+    await tester.ensureVisible(find.byIcon(Icons.person_outline));
+    await settlePlayback(tester);
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await settlePlayback(tester);
+    expect(find.byType(VoiceSelectorDialog), findsOneWidget);
+    expect(controller.isPlayingSample, isTrue);
+    await engineEvent('speak.onStart');
+    expect(controller.state.value, TtsPlayerState.paused);
+
+    await tester.tapAt(const Offset(200, 5));
+    await settlePlayback(tester);
+    expect(find.byType(VoiceSelectorDialog), findsNothing);
+    expect(controller.isPlayingSample, isFalse);
+
+    await _settleDevocionalesPage(tester, provider);
+  });
+
+  testWidgets('closing the player leaves a dialog over it open',
+      (tester) async {
+    final provider = await _pumpDevocionalesPage(tester, heroImageUrl: null);
+    recordEngine();
+    await settlePlayback(tester);
+    pageController(tester).state.value = TtsPlayerState.loading;
+    await settlePlayback(tester);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(TtsMiniplayerModal)),
+        builder: (_) => const AlertDialog(title: Text('on top')),
+      ),
+    );
+    await settlePlayback(tester);
+
+    await mediaHandler().stop();
+    await settlePlayback(tester);
+
+    expect(find.text('on top'), findsOneWidget);
+    expect(find.byType(TtsMiniplayerModal, skipOffstage: false), findsNothing);
 
     await _settleDevocionalesPage(tester, provider);
   });

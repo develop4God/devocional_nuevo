@@ -1279,7 +1279,7 @@ class _DevocionalesPageState extends State<DevocionalesPage>
         _mediaSession.attach(
           _ttsAudioController,
           title: () => 'devotionals.devotional_of_the_day'.tr(),
-          onStop: _closeMiniplayer,
+          onStop: _ttsMiniplayerPresenter.close,
         );
       }
 
@@ -1303,22 +1303,11 @@ class _DevocionalesPageState extends State<DevocionalesPage>
       // CRITICAL: idle state happens during voice selection, must keep modal open
       if (s == TtsPlayerState.completed) {
         _mediaSession.detach(_ttsAudioController);
-        _closeMiniplayer();
+        _ttsMiniplayerPresenter.close();
       }
     } catch (e) {
       debugPrint('[DevocionalesPage] Error en _handleTtsStateChange: $e');
     }
-  }
-
-  void _closeMiniplayer() {
-    if (!_ttsMiniplayerPresenter.isShowing) return;
-    _ttsMiniplayerPresenter.resetModalState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && Navigator.canPop(context)) {
-        debugPrint('🏁 [Modal] Closing modal: nothing more to read');
-        Navigator.of(context).pop();
-      }
-    });
   }
 
   /// Get the current devotional from BLoC or provider fallback

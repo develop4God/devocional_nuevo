@@ -21,8 +21,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
     audioFocus.interruptions.listen((_) => unawaited(pause()));
   }
 
-  static const _stopAction = 'stop';
-
   /// A position further than this from the one the system extrapolates is a
   /// jump (seek) and gets published.
   static const _jumpThreshold = Duration(seconds: 2);
@@ -46,8 +44,9 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   /// reach the system, or the foreground service would be dropped.
   bool _seeking = false;
 
-  /// A pause that arrived while a seek was restarting.
-  bool _pauseAfterSeek = false;
+  /// A pause that arrived while the controller could not take it: during a
+  /// seek's restart, or between two chapters.
+  bool _pendingPause = false;
 
   static Future<void> _startAudioService(TtsMediaHandler handler) =>
       AudioService.init(
@@ -82,7 +81,7 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
       _unlisten();
       _controller = controller;
       _seeking = false;
-      _pauseAfterSeek = false;
+      _pendingPause = false;
       // The voice engine is shared: only one controller may own it.
       if (previous != null && _isBusy(previous.state.value)) {
         unawaited(previous.stop());
@@ -147,8 +146,8 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
       if (state == TtsPlayerState.paused) return;
       _seeking = false;
     }
-    if (_pauseAfterSeek && state != TtsPlayerState.paused) {
-      _pauseAfterSeek = false;
+    if (_pendingPause && state != TtsPlayerState.paused) {
+      _pendingPause = false;
       unawaited(controller.pause());
       return;
     }
@@ -168,13 +167,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
               : MediaControl.play
                   .copyWith(label: _translate('media_controls.play')),
           MediaControl.stop.copyWith(label: _translate('media_controls.stop')),
-          // Android 13+ builds its controls from the session, which only
-          // shows a stop button declared as a custom action.
-          MediaControl.custom(
-            androidIcon: MediaControl.stop.androidIcon,
-            label: _translate('media_controls.stop'),
-            name: _stopAction,
-          ),
         ],
         androidCompactActionIndices: const [0, 1],
         systemActions: const {MediaAction.seek},
@@ -230,7 +222,7 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   void _clear() {
     _publishedAdvancing = false;
     _publishedPosition = Duration.zero;
-    _pauseAfterSeek = false;
+    _pendingPause = false;
     playbackState.add(PlaybackState());
     _setFocus(false);
   }
@@ -241,10 +233,15 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
   @override
   Future<void> play() async {
     final controller = _controller;
-    _pauseAfterSeek = false;
-    // play() on a playing controller would start over.
-    if (controller?.state.value != TtsPlayerState.paused) return;
-    unawaited(controller!.play());
+    _pendingPause = false;
+    // play() on a playing controller would start over, and one during a voice
+    // sample would talk over it.
+    if (controller == null ||
+        controller.isPlayingSample ||
+        controller.state.value != TtsPlayerState.paused) {
+      return;
+    }
+    unawaited(controller.play());
   }
 
   @override
@@ -252,10 +249,15 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
     final controller = _controller;
     if (controller == null) return;
     final state = controller.state.value;
+    // Nothing to pause yet: apply it if the next chapter starts loading.
+    if (state == TtsPlayerState.completed) {
+      _pendingPause = true;
+      return;
+    }
     // Paused only to restart from the new position: pause the restart.
     if (_seeking && state == TtsPlayerState.paused) {
       _seeking = false;
-      _pauseAfterSeek = true;
+      _pendingPause = true;
       _publish();
       return;
     }
@@ -283,14 +285,6 @@ class TtsMediaHandler extends BaseAudioHandler implements ITtsMediaSession {
         (controller.waitForEngineCompletion &&
             controller.state.value == TtsPlayerState.playing);
     unawaited(controller.seek(position));
-  }
-
-  @override
-  Future<dynamic> customAction(
-    String name, [
-    Map<String, dynamic>? extras,
-  ]) async {
-    if (name == _stopAction) await stop();
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:devocional_nuevo/controllers/tts_audio_controller.dart';
 import 'package:devocional_nuevo/models/devocional_model.dart';
 import 'package:devocional_nuevo/providers/devocional_provider.dart';
 import 'package:devocional_nuevo/services/tts/voice_settings_service.dart';
+import 'package:devocional_nuevo/widgets/modern_voice_feature_dialog.dart';
 import 'package:devocional_nuevo/widgets/tts_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -167,6 +168,43 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
     });
   }
+
+  testWidgets('samples from the first-time voice picker are marked', (
+    tester,
+  ) async {
+    await registerTestServicesWithFakes();
+    final controller = TtsAudioController(
+      flutterTts: FlutterTts(),
+      voiceSettingsService: VoiceSettingsService(),
+    );
+    await tester.pumpWidget(
+      _wrap(
+        TtsPlayerWidget(
+          devocional: _makeDevocional(),
+          audioController: controller,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump(const Duration(seconds: 1));
+
+    tester
+        .widget<ModernVoiceFeatureDialog>(find.byType(ModernVoiceFeatureDialog))
+        .onConfigure();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.isPlayingSample, isTrue);
+
+    await tester.tapAt(const Offset(200, 5));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.isPlayingSample, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+    await tester.pump(const Duration(minutes: 1));
+  });
 
   // ── Leaving the app ────────────────────────────────────────────────────────
 

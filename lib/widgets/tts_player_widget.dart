@@ -310,25 +310,11 @@ class _TtsPlayerWidgetState extends State<TtsPlayerWidget> {
     String language,
     String ttsText,
   ) async {
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (context) => FractionallySizedBox(
-        heightFactor: 0.8,
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: VoiceSelectorDialog(
-            language: language,
-            sampleText: ttsText,
-            onVoiceSelected: (name, locale) async {},
-          ),
-        ),
-      ),
+    await showVoiceSampleSheet(
+      context,
+      controller: widget.audioController,
+      language: language,
+      sampleText: ttsText,
     );
   }
 

@@ -20,20 +20,22 @@ import 'package:flutter_test/flutter_test.dart';
 ///    _shouldAutoCloseOnCompletion BEFORE the builder's listener ran,
 ///    defusing the builder's auto-close — the miniplayer never closed.
 ///
-/// ## Current contract (mirrors devocionales_page, production-validated)
-/// - `_handleTtsStateChange` calls `resetModalState()` (which defuses the
-///   builder's auto-close, guaranteeing a single closer) and then performs
-///   the one guarded pop in a post-frame callback.
-/// - The pop is guarded by `Navigator.canPop(context)` so it only dismisses
-///   the modal sheet, never the page.
+/// ## Current contract (mirrors devocionales_page)
+/// - `_handleTtsStateChange` calls the presenter's `close()`, which resets the
+///   showing flag (a single closer) and then, in a post-frame callback, takes
+///   away the player's own route, never whatever is on top of it.
 void main() {
   late String pageSource;
   late String presenterSource;
+  late String routeSource;
 
   setUpAll(() async {
     pageSource = await File('lib/pages/bible_reader_page.dart').readAsString();
     presenterSource = await File(
       'lib/widgets/bible/bible_reader_tts_miniplayer_presenter.dart',
+    ).readAsString();
+    routeSource = await File(
+      'lib/widgets/tts_miniplayer_route.dart',
     ).readAsString();
   });
 
@@ -52,43 +54,23 @@ void main() {
       methodSection = pageSource.substring(methodStart, methodStart + 2500);
     });
 
-    test('_handleTtsStateChange calls resetModalState() on TTS completion', () {
+    test('_handleTtsStateChange closes through the presenter', () {
       expect(
-        methodSection.contains('resetModalState()'),
+        methodSection.contains('_ttsMiniplayerPresenter.close()'),
         isTrue,
-        reason: '_handleTtsStateChange must call resetModalState() first: '
-            'it defuses the modal builder\'s own auto-close (single-closer '
-            'guarantee) and clears isShowing for the next playback.',
+        reason: 'The page is the single closer on completion.',
       );
     });
 
-    test(
-      '_handleTtsStateChange closes the modal itself with a guarded pop',
-      () {
-        // The page listener runs BEFORE the modal builder's listener, so
-        // after resetModalState() the builder will NOT close the sheet —
-        // the page must pop it, exactly like devocionales_page does.
-        expect(
-          methodSection.contains('Navigator.of(context).pop()'),
-          isTrue,
-          reason: '_handleTtsStateChange must pop the miniplayer sheet on '
-              'completion; the builder\'s auto-close is defused by '
-              'resetModalState() and will never fire.',
-        );
-        expect(
-          methodSection.contains('Navigator.canPop(context)'),
-          isTrue,
-          reason: 'The pop must be guarded by Navigator.canPop(context) so '
-              'it only dismisses the modal sheet, never BibleReaderPage.',
-        );
-        expect(
-          methodSection.contains('addPostFrameCallback'),
-          isTrue,
-          reason: 'The pop must run in a post-frame callback to avoid '
-              'navigating during a ValueNotifier notification frame.',
-        );
-      },
-    );
+    test('close() resets the flag and removes only its own route', () {
+      final close = routeSource.substring(routeSource.indexOf('void close()'));
+
+      expect(close.contains('resetModalState()'), isTrue);
+      expect(close.contains('addPostFrameCallback'), isTrue);
+      // A pop only while the player is on top, else its route is removed.
+      expect(close.contains('route.isCurrent'), isTrue);
+      expect(close.contains('removeRoute(route)'), isTrue);
+    });
 
     test(
         'Presenter showMiniplayerModal uses the modal context (ctx) — not the '
@@ -116,16 +98,10 @@ void main() {
     test(
       'isShowing flag is reset via whenComplete callback after modal closes',
       () {
-        // _shouldAutoCloseOnCompletion represents "modal is showing".
-        // The whenComplete callback resets it to false (not showing)
-        // to allow the next modal to open.
         expect(
-          presenterSource.contains('_shouldAutoCloseOnCompletion = false'),
+          presenterSource.contains('whenComplete(resetModalState)'),
           isTrue,
-          reason:
-              'The presenter must reset _shouldAutoCloseOnCompletion to false '
-              'in the whenComplete callback so subsequent TTS playbacks can open '
-              'a new modal.',
+          reason: 'A dismissed sheet must let the next playback open one.',
         );
       },
     );

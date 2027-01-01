@@ -207,12 +207,61 @@ void main() {
       expect(current().processingState, AudioProcessingState.idle);
     });
 
-    test('the custom stop action stops', () async {
+    test('only one stop button is declared', () {
       attach();
       controller.state.value = TtsPlayerState.playing;
-      await handler.customAction('stop');
 
-      expect(controller.calls, ['stop']);
+      // audio_service turns MediaControl.stop into the Android 13+ button.
+      expect(
+        current().controls.map((c) => c.action),
+        [MediaAction.pause, MediaAction.stop],
+      );
+    });
+
+    test('play does nothing while a voice sample plays', () async {
+      attach();
+      controller.state.value = TtsPlayerState.paused;
+      controller.setPlayingSample(true);
+      await handler.play();
+      expect(controller.calls, isEmpty);
+
+      controller.setPlayingSample(false);
+      await handler.play();
+      expect(controller.calls, ['play']);
+    });
+
+    for (final interrupted in [false, true]) {
+      test(
+          '${interrupted ? 'an interruption' : 'a pause'} between two chapters '
+          'holds the next one', () async {
+        attach();
+        controller.state.value = TtsPlayerState.playing;
+        controller.state.value = TtsPlayerState.completed;
+
+        if (interrupted) {
+          focus.interrupt.add(null);
+        } else {
+          await handler.pause();
+        }
+        await pumpEventQueue();
+        expect(controller.calls, isEmpty);
+        controller.state.value = TtsPlayerState.loading;
+
+        expect(controller.calls, ['pause']);
+        expect(current().playing, isFalse);
+      });
+    }
+
+    test('a pause after the last text is forgotten', () async {
+      attach();
+      controller.state.value = TtsPlayerState.completed;
+      await handler.pause();
+      handler.detach(controller);
+
+      attach();
+      controller.state.value = TtsPlayerState.loading;
+
+      expect(controller.calls, isEmpty);
     });
 
     test('commands without a controller do nothing', () async {
