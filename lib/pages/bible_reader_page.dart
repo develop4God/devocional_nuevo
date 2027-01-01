@@ -90,6 +90,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
   late BibleVersionsBloc _versionsBloc;
   bool _bottomSheetOpen = false;
   final ItemScrollController _itemScrollController = ItemScrollController();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ItemPositionsListener _itemPositionsListener =
       ItemPositionsListener.create();
 
@@ -403,23 +404,41 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
     });
   }
 
-  Future<void> _showVerseGridSelector() async {
-    final state = _controller.state;
-    if (state.selectedBookName == null || state.selectedChapter == null) return;
+  /// Whether a follow-up grid may open after a load: false once the user has
+  /// left the page, opened another dialog, sheet or the versions drawer over
+  /// it, or moved to a different book or chapter than the one picked. Leaving
+  /// the Bible tab disposes the page, so [mounted] covers that.
+  bool _canChainPicker(int? bookNumber, int chapter) =>
+      mounted &&
+      (ModalRoute.of(context)?.isCurrent ?? false) &&
+      // The end drawer is not a route, so the check above cannot see it.
+      !(_scaffoldKey.currentState?.isEndDrawerOpen ?? false) &&
+      _controller.state.selectedBookNumber == bookNumber &&
+      _controller.state.selectedChapter == chapter;
 
-    await showDialog(
+  /// Returns whether a verse was picked. After a book pick no verse is
+  /// highlighted, since the user has not chosen one yet.
+  Future<bool> _showVerseGridSelector({bool afterBookPick = false}) async {
+    final state = _controller.state;
+    if (state.selectedBookName == null || state.selectedChapter == null) {
+      return false;
+    }
+
+    final picked = await showDialog<bool>(
       context: context,
+      // The picker is full screen and handles the system bars itself.
+      useSafeArea: false,
       builder: (BuildContext context) {
         return BibleVerseGridSelector(
           totalVerses: state.maxVerse,
-          selectedVerse: state.selectedVerse ?? 1,
+          selectedVerse: afterBookPick ? null : state.selectedVerse ?? 1,
           bookName: BibleVerseFormatter.resolveBookName(
             state.books,
             state.selectedBookName!,
           ),
           chapterNumber: state.selectedChapter!,
           onVerseSelected: (verseNumber) {
-            Navigator.of(context).pop();
+            Navigator.of(context).pop(true);
             _controller.selectVerse(verseNumber);
             Future.delayed(const Duration(milliseconds: 100), () {
               _scrollToVerse(verseNumber);
@@ -428,18 +447,23 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         );
       },
     );
+    return picked ?? false;
   }
 
-  Future<void> _showChapterGridSelector() async {
+  Future<void> _showChapterGridSelector({
+    bool openVerseGridAfter = false,
+    bool highlightCurrent = true,
+  }) async {
     final state = _controller.state;
     if (state.selectedBookName == null) return;
 
     await showDialog(
       context: context,
+      useSafeArea: false,
       builder: (BuildContext context) {
         return BibleChapterGridSelector(
           totalChapters: state.maxChapter,
-          selectedChapter: state.selectedChapter ?? 1,
+          selectedChapter: highlightCurrent ? state.selectedChapter ?? 1 : null,
           bookName: BibleVerseFormatter.resolveBookName(
             state.books,
             state.selectedBookName!,
@@ -448,6 +472,13 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
             Navigator.of(context).pop();
             await _controller.selectChapter(chapterNumber);
             _scrollToTop(); // Always scroll to top after chapter change
+            bool canChain() =>
+                _canChainPicker(state.selectedBookNumber, chapterNumber);
+            if (!openVerseGridAfter || !canChain()) return;
+            final picked = await _showVerseGridSelector(afterBookPick: true);
+            // Backing out of the verse grid goes back one step.
+            if (picked || !canChain()) return;
+            await _showChapterGridSelector(openVerseGridAfter: true);
           },
         );
       },
@@ -465,6 +496,17 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
           onBookSelected: (book) async {
             await _controller.selectBook(book);
             _scrollToTop();
+            if (!_canChainPicker(book['book_number'], 1)) return;
+            // Read after loading: a one-chapter book has nothing to pick.
+            if (_controller.state.maxChapter == 1) {
+              await _showVerseGridSelector(afterBookPick: true);
+            } else {
+              // A fresh book pick: the user has not chosen a chapter yet.
+              await _showChapterGridSelector(
+                openVerseGridAfter: true,
+                highlightCurrent: false,
+              );
+            }
           },
         );
       },
@@ -1137,6 +1179,7 @@ class _BibleReaderPageState extends State<BibleReaderPage> {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: themeState.systemUiOverlayStyle,
           child: Scaffold(
+            key: _scaffoldKey,
             appBar: PreferredSize(
               preferredSize: const Size.fromHeight(kToolbarHeight),
               child: CustomAppBar(
